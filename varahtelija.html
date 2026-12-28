@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Värähdysmittari – Fysiikkalaboratorio</title>
+  <title>Värähdys- ja heilahdusliike</title>
   <style>
     /* =====================================================================
        VAALEA POHJOISMAINEN LABORATORIOTEEMA (ei ulkoisia kirjastoja)
@@ -233,6 +233,31 @@
       overflow: hidden;
     }
 
+    #panel-params {
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+
+    .calc-log-row {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+    }
+
+    #panel-calculator {
+      width: 100%;
+      max-width: 290px;
+      margin: 0 auto;
+    }
+
+    #panel-log {
+      width: 100%;
+      min-width: 0;
+    }
+
     .card-body {
       padding: 18px;
     }
@@ -254,7 +279,7 @@
     }
 
     /* =====================================================================
-       SIMULAATIOKANGAS JA SISÄINEN HUURRETTU HUD-KORTTI
+       SIMULAATIOKANGAS JA AJANHALLINTA
        ===================================================================== */
     .canvas-top-bar {
       display: flex;
@@ -341,22 +366,24 @@
     .strip-sw-box {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
+      min-width: 102px;
       background: var(--surface-subtle);
       border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 4px 8px;
+      border-radius: 10px;
+      padding: 5px 12px;
     }
 
     .strip-sw-time {
-      font-size: 0.92rem;
+      font-size: 1.38rem;
       font-weight: 800;
       color: var(--text);
       line-height: 1.1;
     }
 
     .strip-sw-state {
-      font-size: 0.68rem;
+      font-size: 0.7rem;
       font-weight: 700;
       color: var(--text-soft);
       white-space: nowrap;
@@ -369,6 +396,8 @@
     #canvas-wrapper {
       position: relative;
       width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
       height: 440px;
       min-height: 440px;
       background: #ffffff;
@@ -402,9 +431,9 @@
       border: 1.5px solid var(--accent-hover);
       background: rgba(2, 132, 199, 0.95);
       color: #ffffff;
-      font-size: 0.76rem;
+      font-size: 0.72rem;
       font-weight: 800;
-      padding: 6px 12px;
+      padding: 5px 10px;
       border-radius: 999px;
       box-shadow: 0 3px 12px rgba(2, 132, 199, 0.28);
       transition: transform 0.12s ease, background-color 0.15s ease;
@@ -551,7 +580,7 @@
     }
 
     /* =====================================================================
-       MITTAUSLOKI KANKAAN ALLA (AINA NÄKYVISSÄ)
+       MITTAUSLOKI
        ===================================================================== */
     .log-list {
       display: flex;
@@ -610,7 +639,9 @@
     }
 
     .log-desc {
-      flex: 1 1 140px;
+      flex: 1 1 110px;
+      min-width: 0;
+      overflow-wrap: break-word;
       color: var(--text-muted);
       font-weight: 600;
       font-size: 0.79rem;
@@ -648,7 +679,7 @@
     }
 
     /* =====================================================================
-       OIKEA PALSTA: SÄÄTIMET, MITTAUSTAULUKKO, VASTAUSLOMAKE, KYSYMYKSET
+       OIKEA PALSTA: SÄÄTIMET, TAPAUKSET, VASTAUSLOMAKE, KYSYMYKSET
        ===================================================================== */
     .section-row {
       display: flex;
@@ -671,38 +702,11 @@
       color: var(--text-soft);
     }
 
-    .type-toggle {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      padding: 4px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      margin: 14px 0 16px;
-    }
-
-    .type-btn {
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      font-size: 0.86rem;
-      font-weight: 700;
-      padding: 9px 10px;
-      border-radius: 9px;
-      transition: all 0.15s ease;
-    }
-
-    .type-btn.active {
-      background: var(--surface);
-      color: var(--accent-hover);
-      box-shadow: var(--shadow-sm);
-    }
-
     .slider-group {
       display: flex;
       flex-direction: column;
       gap: 14px;
+      margin-top: 14px;
     }
 
     .slider-row label {
@@ -786,67 +790,84 @@
       color: #92400e;
     }
 
-    /* Mittaustaulukko (Taso 2) */
-    .table-scroll {
-      margin-top: 12px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow-x: auto;
-      background: var(--surface);
+    /* Tapaukset-laatikot (Taso 2) */
+    .challenge-grid {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
     }
 
-    .data-table {
+    .challenge-card {
       width: 100%;
-      border-collapse: collapse;
-      font-size: 0.77rem;
-      text-align: left;
-      min-width: 560px;
-    }
-
-    .data-table th {
-      background: var(--surface-subtle);
+      min-height: 92px;
+      padding: 16px 14px;
+      border-radius: 14px;
+      border: 2px solid var(--border-strong);
+      background: #ffffff;
       color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      text-align: center;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .challenge-card:hover {
+      border-color: var(--accent);
+    }
+
+    .challenge-card.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.24);
+    }
+
+    .challenge-card-title {
+      font-size: 1.05rem;
       font-weight: 800;
-      padding: 9px 10px;
-      border-bottom: 1px solid var(--border);
-      white-space: nowrap;
+      line-height: 1.2;
     }
 
-    .data-table td {
-      padding: 9px 10px;
-      border-bottom: 1px solid var(--border);
-      color: var(--text-muted);
-      white-space: nowrap;
+    .challenge-card-status {
+      font-size: 0.84rem;
+      font-weight: 700;
+      line-height: 1.2;
     }
 
-    .data-table tr:last-child td {
-      border-bottom: none;
+    .challenge-card.status-wrong {
+      background: #fee2e2;
+      border-color: #ef4444;
+      color: #991b1b;
     }
 
-    .data-table tbody tr {
-      cursor: pointer;
-      transition: background-color 0.12s ease;
+    .challenge-card.status-wrong.active {
+      border-color: #b91c1c;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.28);
     }
 
-    .data-table tbody tr:hover {
-      background: #f8fafc;
+    .challenge-card.status-partial {
+      background: #ffedd5;
+      border-color: #f97316;
+      color: #9a3412;
     }
 
-    .data-table tbody tr.active-row {
-      background: var(--accent-soft);
+    .challenge-card.status-partial.active {
+      border-color: #c2410c;
+      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.28);
     }
 
-    .data-table tbody tr.active-row td:first-child {
-      color: var(--accent-hover);
-      font-weight: 800;
-    }
-
-    .data-table tbody tr.solved-row {
-      background: #f0fdf4;
-    }
-
-    .data-table tbody tr.active-row.solved-row {
+    .challenge-card.status-correct {
       background: #dcfce7;
+      border-color: #16a34a;
+      color: #166534;
+    }
+
+    .challenge-card.status-correct.active {
+      border-color: #15803d;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.28);
     }
 
     /* Vastauslomake */
@@ -1183,6 +1204,28 @@
       font-weight: 700;
     }
 
+    .rq-hint-wrap {
+      margin-top: 8px;
+    }
+
+    .rq-hint-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 8px;
+      transition: background-color 0.15s ease;
+    }
+
+    .rq-hint-btn:hover {
+      background: #e0f2fe;
+    }
+
     .rq-options {
       display: flex;
       flex-direction: column;
@@ -1238,6 +1281,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
       margin-top: 14px;
     }
@@ -1449,7 +1493,7 @@
 
     .quiz-pills {
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
+      grid-template-columns: repeat(7, 1fr);
       gap: 6px;
       margin: 12px 0;
     }
@@ -1570,82 +1614,87 @@
 
     @media (min-width: 640px) {
       .quiz-pills {
-        grid-template-columns: repeat(12, 1fr);
+        grid-template-columns: repeat(14, 1fr);
       }
     }
 
-    /* =====================================================================
-       RESPONSIIVISET MUUTOKSET
-       ===================================================================== */
-    @media (max-width: 640px) {
-      #canvas-wrapper {
-        height: 410px;
-        min-height: 410px;
-      }
-    }
-
-    @media (min-width: 640px) {
-      .topbar-inner {
-        padding: 12px 24px;
-      }
-      .main-container {
-        padding: 20px 24px;
-      }
+    @media (min-width: 520px) {
       .formula-grid {
         grid-template-columns: 1fr 1fr;
       }
     }
 
-    @media (min-width: 980px) {
+    @media (min-width: 680px) {
+      .calc-log-row {
+        flex-direction: row;
+        align-items: flex-start;
+      }
+
+      .calc-log-row #panel-calculator {
+        flex: 0 0 290px;
+        margin: 0;
+      }
+
+      .calc-log-row #panel-log {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+    }
+
+    @media (min-width: 960px) {
       .topbar-inner {
         flex-direction: row;
         align-items: center;
         justify-content: space-between;
+        padding: 12px 24px;
       }
-      .level-nav {
-        flex: 0 0 auto;
-      }
+
       .main-container {
-        grid-template-columns: 1.25fr 1fr;
+        padding: 20px 24px;
+        grid-template-columns: minmax(360px, 480px) minmax(0, 1fr);
         gap: 22px;
+      }
+
+      .main-container.level-4-layout {
+        grid-template-columns: minmax(0, 1fr) 290px;
       }
     }
   </style>
 </head>
 <body>
-
   <!-- YLÄPALKKI JA TASOVALINTA -->
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M5 4h14"></path>
-            <path d="M12 4v10"></path>
-            <rect x="9" y="14" width="6" height="6" rx="1"></rect>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="4" x2="20" y2="4" />
+            <line x1="12" y1="4" x2="17" y2="16" />
+            <circle cx="17.5" cy="17.5" r="3" fill="currentColor" />
+            <path d="M7 17.5a8.5 8.5 0 0 0 10.5 0" stroke-dasharray="2 2.5" />
           </svg>
         </div>
         <div>
-          <h1>Värähdysmittari – Fysiikkalaboratorio</h1>
-          <p>Heilahdus- ja värähdysajan sekä taajuuden mittauslaboratorio</p>
+          <h1>Värähdys- ja heilahdusliike</h1>
+          <p>Virtuaalilaboratorio yläkoulun fysiikkaan</p>
         </div>
       </div>
 
-      <nav class="level-nav" aria-label="Tasovalitsin">
+      <nav class="level-nav" aria-label="Valitse taso">
         <button id="tab-level-1" type="button" class="level-tab active">
-          Taso 1: Vapaa laboratorio
+          <span>Taso 1: Vapaa laboratorio</span>
         </button>
         <button id="tab-level-2" type="button" class="level-tab">
-          <span>Taso 2: Haastetapaukset</span>
+          <span>Taso 2: Haasteet</span>
           <span id="challenge-badge" class="tab-badge">0/4</span>
         </button>
         <button id="tab-level-3" type="button" class="level-tab">
-          <span>Taso 3: Tutkimuskysymykset</span>
+          <span>Taso 3: Tutkimus</span>
           <span id="research-badge" class="tab-badge">0/6</span>
         </button>
         <button id="tab-level-4" type="button" class="level-tab">
           <span>Taso 4: Monivalintakoe</span>
-          <span id="quiz-badge" class="tab-badge">0/12</span>
+          <span id="quiz-badge" class="tab-badge">0/14</span>
         </button>
       </nav>
     </div>
@@ -1657,7 +1706,7 @@
   <!-- PÄÄSISÄLTÖ -->
   <main class="main-container">
 
-    <!-- VASEN PALSTA: Valinta kankaan yläpuolella + Ajanhallinta ja sekuntikello sen alla + Valkoinen simulaatiokangas + Mittausloki / Taso 4 -->
+    <!-- VASEN PALSTA: Valinta kankaan yläpuolella + Ajanhallinta ja sekuntikello sen alla + Valkoinen simulaatiokangas + Asetukset / Taso 4 -->
     <section class="col-left">
       <div id="canvas-top-bar" class="canvas-top-bar">
         <span class="canvas-top-label">Valitse värähtelijä:</span>
@@ -1687,7 +1736,7 @@
           <span id="sw-speed-pill" class="hud-speed-pill mono-nums">1×</span>
           <div class="strip-sw-box">
             <span id="sw-display" class="strip-sw-time mono-nums">0,00 s</span>
-            <span id="sw-state" class="strip-sw-state">Tauolla</span>
+            <span id="sw-state" class="strip-sw-state hidden"></span>
           </div>
           <button id="btn-sw-toggle" type="button" class="btn-hud-main">Aloita</button>
           <button id="btn-sw-reset" type="button" class="btn-hud-reset">Nollaa</button>
@@ -1695,75 +1744,19 @@
       </div>
 
       <div id="canvas-wrapper">
-        <canvas id="sim-canvas" width="800" height="440"></canvas>
+        <canvas id="sim-canvas" width="440" height="440"></canvas>
 
         <button id="canvas-start-pill" type="button" class="canvas-start-pill hidden">
           ▶ Pysäytetty ääriasentoon – käynnistä
         </button>
       </div>
 
-      <!-- Kankaan alla oleva aina näkyvä Mittausloki -->
-      <div id="panel-log" class="card">
-        <div class="card-body">
-          <div class="section-row">
-            <h2 class="card-title">Mittausloki – Edelliset mittaustulokset</h2>
-            <button id="btn-clear-log" type="button" class="btn-clear-log-main hidden">Tyhjennä loki</button>
-          </div>
-          <div id="measurement-log" class="log-list">
-            <div class="log-empty">Pysäytä kello tallentaaksesi mittauksen (enintään 4 viimeisintä).</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- TASO 4: MONIVALINTAKOE (12 KYSYMYSTÄ JA ANIMAATIOT) -->
-      <div id="panel-level-4" class="card hidden">
-        <div class="card-body">
-          <div class="section-row">
-            <h2 class="card-title">Monivalintakoe – Värähdysaika ja taajuus</h2>
-            <span id="quiz-counter" class="badge badge-accent">Kysymys 1 / 12</span>
-          </div>
-
-          <div id="quiz-pills" class="quiz-pills"></div>
-
-          <div class="rq-box">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <span id="quiz-cat-badge" class="badge badge-accent">Määritelmä</span>
-              <span id="quiz-score-inline" class="mono-nums" style="font-size:0.78rem;color:var(--text-soft);font-weight:700;">Oikein: 0 / 12</span>
-            </div>
-            <h3 id="quiz-question-text" class="rq-question"></h3>
-            <div class="quiz-anim-wrap">
-              <canvas id="quiz-anim-canvas" width="520" height="132"></canvas>
-            </div>
-            <div id="quiz-options" class="rq-options"></div>
-          </div>
-
-          <div id="quiz-feedback" class="hidden"></div>
-
-          <div class="quiz-footer-actions">
-            <button id="btn-quiz-prev" type="button" class="btn-nav">← Edellinen</button>
-            <button id="btn-quiz-reset" type="button" class="btn-clear-log-main">Aloita koe alusta</button>
-            <button id="btn-quiz-next" type="button" class="btn-nav btn-nav-primary">Seuraava →</button>
-          </div>
-
-          <div id="quiz-summary" class="complete-banner hidden"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- OIKEA PALSTA: Säätimet, Mittaustaulukko, Vastauslomake, Tutkimuskysymykset ja Nelilaskin -->
-    <section class="col-right">
-
-      <!-- PARAMETRISÄÄTIMET (Taso 1 ja Taso 3) -->
+      <!-- PARAMETRISÄÄTIMET (Taso 1 ja Taso 3, kankaan alapuolella kankaan levyisenä) -->
       <div id="panel-params" class="card">
         <div class="card-body">
           <div class="section-row">
             <h2 class="card-title">Värähtelijän asetukset</h2>
             <span class="badge badge-accent">Reaaliaikainen</span>
-          </div>
-
-          <div class="type-toggle">
-            <button id="btn-type-pendulum" type="button" class="type-btn active">Heiluri</button>
-            <button id="btn-type-spring" type="button" class="type-btn">Jousipunnus</button>
           </div>
 
           <!-- Heilurin säätimet -->
@@ -1797,7 +1790,7 @@
             </div>
           </div>
 
-          <!-- Jousipunnuksen säätimet -->
+          <!-- Jousivärähtelijän säätimet -->
           <div id="controls-spring" class="slider-group hidden">
             <div class="slider-row">
               <div class="slider-top">
@@ -1829,32 +1822,54 @@
         </div>
       </div>
 
-      <!-- TASO 2: HAASTETAPAUKSET JA MITTAUSTAULUKKO -->
+      <!-- TASO 4: MONIVALINTAKOE (14 KYSYMYSTÄ JA ANIMAATIOT) -->
+      <div id="panel-level-4" class="card hidden">
+        <div class="card-body">
+          <div class="section-row">
+            <h2 class="card-title">Monivalintakoe – Värähdysaika ja taajuus</h2>
+            <span id="quiz-counter" class="badge badge-accent">Kysymys 1 / 14</span>
+          </div>
+
+          <div id="quiz-pills" class="quiz-pills"></div>
+
+          <div class="rq-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span id="quiz-cat-badge" class="badge badge-accent">Määritelmä</span>
+              <span id="quiz-score-inline" class="mono-nums" style="font-size:0.78rem;color:var(--text-soft);font-weight:700;">Oikein: 0 / 14</span>
+            </div>
+            <h3 id="quiz-question-text" class="rq-question"></h3>
+            <div class="quiz-anim-wrap">
+              <canvas id="quiz-anim-canvas" width="520" height="132"></canvas>
+            </div>
+            <div id="quiz-options" class="rq-options"></div>
+          </div>
+
+          <div id="quiz-feedback" class="hidden"></div>
+
+          <div class="quiz-footer-actions">
+            <button id="btn-quiz-prev" type="button" class="btn-nav">← Edellinen</button>
+            <button id="btn-quiz-reset" type="button" class="btn-clear-log-main">Aloita koe alusta</button>
+            <button id="btn-quiz-next" type="button" class="btn-nav btn-nav-primary">Seuraava →</button>
+          </div>
+
+          <div id="quiz-summary" class="complete-banner hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OIKEA PALSTA: Tapaukset, Vastauslomake, Tutkimuskysymykset ja Nelilaskin + Mittausloki -->
+    <section class="col-right">
+
+      <!-- TASO 2: TAPAUKSET -->
       <div id="panel-level-2" class="card hidden">
         <div class="card-body">
           <div class="section-row">
-            <h2 class="card-title">Mittaustaulukko – Haastetapaukset</h2>
+            <h2 class="card-title">Tapaukset</h2>
             <span class="badge badge-accent">4 tapausta</span>
           </div>
-          <p class="card-subtitle">Valitse tapaus klikkaamalla taulukon riviä. Vinkki: nopeimmassa tapauksessa (Tapaus 1) kannattaa käyttää <strong>0,1×</strong>-hidastusta!</p>
+          <p class="card-subtitle">Valitse tapaus klikkaamalla laatikkoa. Vinkki: nopeimmassa tapauksessa (Tapaus 3) kannattaa käyttää <strong>0,1×</strong>-hidastusta!</p>
 
-          <div class="table-scroll">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Tapaus</th>
-                  <th>Järjestelmä</th>
-                  <th>Massa m</th>
-                  <th>Pituus L / Jousivakio k</th>
-                  <th>Amplitudi</th>
-                  <th>Mitattu T (s)</th>
-                  <th>Taajuus f (Hz)</th>
-                  <th>Tila</th>
-                </tr>
-              </thead>
-              <tbody id="challenge-tbody"></tbody>
-            </table>
-          </div>
+          <div id="challenge-grid" class="challenge-grid"></div>
 
           <div id="challenge-complete" class="complete-banner hidden">
             <strong>🏆 Kaikki 4 haastetapausta ratkaistu!</strong>
@@ -1931,7 +1946,13 @@
               Tutki vain alle 15 asteen heilahduskulmilla.
             </div>
 
-            <p style="margin:0;font-size:0.78rem;color:var(--text-soft);">Tutki yllä olevilla säätimillä, mittaa sekuntikellolla ja vertaa tuloksia lokista.</p>
+            <div class="rq-hint-wrap">
+              <button id="btn-rq-hint" type="button" class="rq-hint-btn" aria-expanded="false" aria-controls="rq-hint-box">
+                <span>Vinkki</span>
+                <span id="rq-hint-chevron" aria-hidden="true">▾</span>
+              </button>
+              <div id="rq-hint-box" class="hint-box hidden" style="margin-top:8px;margin-bottom:0;"></div>
+            </div>
             <div id="rq-options" class="rq-options"></div>
           </div>
 
@@ -1939,13 +1960,14 @@
 
           <div class="rq-nav">
             <button id="btn-rq-prev" type="button" class="btn-nav">← Edellinen</button>
+            <button id="btn-rq-reset" type="button" class="btn-clear-log-main">Aloita tutkimus alusta</button>
             <button id="btn-rq-next" type="button" class="btn-nav btn-nav-primary">Seuraava →</button>
           </div>
 
-          <!-- Yhteenvetotaulukko kun kaikki 6 ratkaistu -->
+          <!-- Yhteenvetotaulukko kun kaikki 6 kysymystä on käyty läpi -->
           <div id="rq-summary" class="hidden" style="margin-top:16px;">
             <div class="complete-banner" style="margin-top:0;">
-              <strong>Kaikki 6 tutkimuskysymystä ratkaistu!</strong>
+              <strong id="rq-summary-title">Kaikki 6 tutkimuskysymystä ratkaistu!</strong>
               Alla on yhteenveto havaitsemistasi riippuvuuksista ja tärkeimmistä kaavoista.
             </div>
 
@@ -1971,11 +1993,11 @@
                     <td>Ei vaikuta (alle 15° kulmilla; suuremmilla kulmilla pidentää hieman)</td>
                   </tr>
                   <tr>
-                    <td><strong>4. Jousipunnuksen massa (m)</strong></td>
+                    <td><strong>4. Jousivärähtelijän massa (m)</strong></td>
                     <td>Pidentää värähdysaikaa</td>
                   </tr>
                   <tr>
-                    <td><strong>5. Jousen amplitudi (A)</strong></td>
+                    <td><strong>5. Jousivärähtelijän amplitudi (A)</strong></td>
                     <td>Ei vaikuta</td>
                   </tr>
                   <tr>
@@ -1985,56 +2007,59 @@
                 </tbody>
               </table>
             </div>
-
-            <div class="formula-grid">
-              <div class="formula-card">
-                <div class="formula-card-label">Heilurin heilahdusaika (pienet kulmat)</div>
-                <div class="formula-card-eq mono-nums">T ≈ 2π√(L / g)</div>
-              </div>
-              <div class="formula-card">
-                <div class="formula-card-label">Jousipunnuksen värähdysaika</div>
-                <div class="formula-card-eq mono-nums">T = 2π√(m / k)</div>
-              </div>
-            </div>
           </div>
         </div>
       </div>
 
-      <!-- NELILASKIN -->
-      <div id="panel-calculator" class="card">
-        <div class="card-body">
-          <div class="section-row">
-            <h2 class="card-title">Nelilaskin</h2>
+      <!-- NELILASKIN JA MITTAUSLOKI RINNAKKAIN -->
+      <div class="calc-log-row">
+        <div id="panel-calculator" class="card">
+          <div class="card-body">
+            <div class="section-row">
+              <h2 class="card-title">Nelilaskin</h2>
+            </div>
+
+            <div class="calc-display mono-nums" aria-live="polite">
+              <div id="calc-expr" class="calc-expr"></div>
+              <div id="calc-val" class="calc-val">0</div>
+            </div>
+
+            <div id="calc-grid" class="calc-grid">
+              <button type="button" class="calc-btn calc-btn-util calc-span-2" data-calc-action="clear">C</button>
+              <button type="button" class="calc-btn calc-btn-util" data-calc-action="backspace" aria-label="Poista viimeinen merkki">⌫</button>
+              <button type="button" class="calc-btn calc-btn-op" data-calc-op="/">÷</button>
+
+              <button type="button" class="calc-btn" data-calc-digit="7">7</button>
+              <button type="button" class="calc-btn" data-calc-digit="8">8</button>
+              <button type="button" class="calc-btn" data-calc-digit="9">9</button>
+              <button type="button" class="calc-btn calc-btn-op" data-calc-op="*">×</button>
+
+              <button type="button" class="calc-btn" data-calc-digit="4">4</button>
+              <button type="button" class="calc-btn" data-calc-digit="5">5</button>
+              <button type="button" class="calc-btn" data-calc-digit="6">6</button>
+              <button type="button" class="calc-btn calc-btn-op" data-calc-op="-">−</button>
+
+              <button type="button" class="calc-btn" data-calc-digit="1">1</button>
+              <button type="button" class="calc-btn" data-calc-digit="2">2</button>
+              <button type="button" class="calc-btn" data-calc-digit="3">3</button>
+              <button type="button" class="calc-btn calc-btn-op" data-calc-op="+">+</button>
+
+              <button type="button" class="calc-btn calc-span-2" data-calc-digit="0">0</button>
+              <button type="button" class="calc-btn" data-calc-action="decimal">,</button>
+              <button type="button" class="calc-btn calc-btn-eq" data-calc-action="equals">=</button>
+            </div>
           </div>
+        </div>
 
-          <div class="calc-display mono-nums" aria-live="polite">
-            <div id="calc-expr" class="calc-expr"></div>
-            <div id="calc-val" class="calc-val">0</div>
-          </div>
-
-          <div id="calc-grid" class="calc-grid">
-            <button type="button" class="calc-btn calc-btn-util calc-span-2" data-calc-action="clear">C</button>
-            <button type="button" class="calc-btn calc-btn-util" data-calc-action="backspace" aria-label="Poista viimeinen merkki">⌫</button>
-            <button type="button" class="calc-btn calc-btn-op" data-calc-op="/">÷</button>
-
-            <button type="button" class="calc-btn" data-calc-digit="7">7</button>
-            <button type="button" class="calc-btn" data-calc-digit="8">8</button>
-            <button type="button" class="calc-btn" data-calc-digit="9">9</button>
-            <button type="button" class="calc-btn calc-btn-op" data-calc-op="*">×</button>
-
-            <button type="button" class="calc-btn" data-calc-digit="4">4</button>
-            <button type="button" class="calc-btn" data-calc-digit="5">5</button>
-            <button type="button" class="calc-btn" data-calc-digit="6">6</button>
-            <button type="button" class="calc-btn calc-btn-op" data-calc-op="-">−</button>
-
-            <button type="button" class="calc-btn" data-calc-digit="1">1</button>
-            <button type="button" class="calc-btn" data-calc-digit="2">2</button>
-            <button type="button" class="calc-btn" data-calc-digit="3">3</button>
-            <button type="button" class="calc-btn calc-btn-op" data-calc-op="+">+</button>
-
-            <button type="button" class="calc-btn calc-span-2" data-calc-digit="0">0</button>
-            <button type="button" class="calc-btn" data-calc-action="decimal">,</button>
-            <button type="button" class="calc-btn calc-btn-eq" data-calc-action="equals">=</button>
+        <div id="panel-log" class="card">
+          <div class="card-body">
+            <div class="section-row">
+              <h2 class="card-title">Mittausloki – Edelliset mittaustulokset</h2>
+              <button id="btn-clear-log" type="button" class="btn-clear-log-main hidden">Tyhjennä loki</button>
+            </div>
+            <div id="measurement-log" class="log-list">
+              <div class="log-empty">Pysäytä kello tallentaaksesi mittauksen (enintään 4 viimeisintä).</div>
+            </div>
           </div>
         </div>
       </div>
@@ -2108,7 +2133,7 @@
         return smallAngleT / m;
       }
 
-      /** Jousipunnuksen tarkka värähdysaika (Hooken laki) */
+      /** Jousivärähtelijän tarkka värähdysaika (Hooken laki) */
       function calcSpringPeriod(massKg, k) {
         return 2 * Math.PI * Math.sqrt(massKg / k);
       }
@@ -2128,14 +2153,16 @@
       var CHALLENGES = [
         {
           name: 'Tapaus 1',
-          type: 'spring',
-          massGrams: 100,
-          k: 0.1 * Math.pow((2 * Math.PI) / 0.25, 2),
-          ampCm: 8,
-          targetT: 0.25,
-          targetF: 4.0,
+          type: 'pendulum',
+          massGrams: 500,
+          L: solvePendulumLength(2.00, theta10Rad),
+          theta0Deg: 10,
+          theta0Rad: theta10Rad,
+          targetT: 2.00,
+          targetF: 0.50,
           measuredT: null,
           measuredF: null,
+          status: 'unanswered',
           solved: false
         },
         {
@@ -2148,19 +2175,20 @@
           targetF: 2.0,
           measuredT: null,
           measuredF: null,
+          status: 'unanswered',
           solved: false
         },
         {
           name: 'Tapaus 3',
-          type: 'pendulum',
-          massGrams: 500,
-          L: solvePendulumLength(2.00, theta10Rad),
-          theta0Deg: 10,
-          theta0Rad: theta10Rad,
-          targetT: 2.00,
-          targetF: 0.50,
+          type: 'spring',
+          massGrams: 100,
+          k: 0.1 * Math.pow((2 * Math.PI) / 0.25, 2),
+          ampCm: 8,
+          targetT: 0.25,
+          targetF: 4.0,
           measuredT: null,
           measuredF: null,
+          status: 'unanswered',
           solved: false
         },
         {
@@ -2174,6 +2202,7 @@
           targetF: 0.25,
           measuredT: null,
           measuredF: null,
+          status: 'unanswered',
           solved: false
         }
       ];
@@ -2182,6 +2211,7 @@
         {
           type: 'pendulum',
           text: '1. Vaikuttaako heilurin punnuksen massa heilahdusaikaan?',
+          hint: 'Valitse värähtelijäksi <strong>Heiluri</strong> ja säädä asetusta <strong>Punnuksen massa (m)</strong>. Pidä heilurin pituus ja amplitudi samoina vertailun aikana.',
           options: [
             { key: 'longer', label: 'Mitä suurempi heilurin punnuksen massa, sitä pidempi on heilurin heilahdusaika.' },
             { key: 'none', label: 'Heilurin punnuksen massa ei vaikuta heilahdusaikaan.' },
@@ -2198,6 +2228,7 @@
         {
           type: 'pendulum',
           text: '2. Vaikuttaako heilurin pituus heilahdusaikaan?',
+          hint: 'Valitse värähtelijäksi <strong>Heiluri</strong> ja säädä asetusta <strong>Heilurin pituus (L)</strong>. Pidä punnuksen massa ja amplitudi samoina vertailun aikana.',
           options: [
             { key: 'longer', label: 'Mitä pidempi heilurin pituus, sitä pidempi on heilurin heilahdusaika.' },
             { key: 'none', label: 'Heilurin pituus ei vaikuta heilahdusaikaan.' },
@@ -2214,6 +2245,7 @@
         {
           type: 'pendulum',
           text: '3. Vaikuttaako heilurin amplitudi eli heilahduskulma heilahdusaikaan?',
+          hint: 'Valitse värähtelijäksi <strong>Heiluri</strong> ja säädä asetusta <strong>Amplitudi (heilahduskulma θ₀)</strong> (käytä alle 15° kulmia). Pidä pituus ja massa samoina vertailun aikana.',
           options: [
             { key: 'longer', label: 'Mitä suurempi heilurin amplitudi, sitä pidempi on heilurin heilahdusaika.' },
             { key: 'none', label: 'Heilurin amplitudi ei vaikuta heilahdusaikaan.' },
@@ -2230,6 +2262,7 @@
         {
           type: 'spring',
           text: '4. Vaikuttaako jousen päässä värähtelevän punnuksen massa värähdysaikaan?',
+          hint: 'Valitse värähtelijäksi <strong>Jousivärähtelijä</strong> ja säädä asetusta <strong>Punnuksen massa (m)</strong>. Pidä jousivakio ja amplitudi samoina vertailun aikana.',
           options: [
             { key: 'longer', label: 'Mitä suurempi jousen päässä värähtelevän punnuksen massa, sitä pidempi on värähdysaika.' },
             { key: 'none', label: 'Jousen päässä värähtelevän punnuksen massa ei vaikuta värähdysaikaan.' },
@@ -2246,6 +2279,7 @@
         {
           type: 'spring',
           text: '5. Vaikuttaako jousen päässä värähtelevän värähtelijän amplitudi värähdysaikaan?',
+          hint: 'Valitse värähtelijäksi <strong>Jousivärähtelijä</strong> ja säädä asetusta <strong>Amplitudi (A)</strong>. Pidä jousivakio ja massa samoina vertailun aikana.',
           options: [
             { key: 'longer', label: 'Mitä suurempi jousen päässä värähtelevän värähtelijän amplitudi, sitä pidempi on värähdysaika.' },
             { key: 'none', label: 'Jousen päässä värähtelevän värähtelijän amplitudi ei vaikuta värähdysaikaan.' },
@@ -2262,6 +2296,7 @@
         {
           type: 'spring',
           text: '6. Vaikuttaako jousen jäykkyys värähdysaikaan?',
+          hint: 'Valitse värähtelijäksi <strong>Jousivärähtelijä</strong> ja säädä asetusta <strong>Jousivakio (jäykkyys k)</strong>. Pidä punnuksen massa ja amplitudi samoina vertailun aikana.',
           options: [
             { key: 'longer', label: 'Mitä jäykempi jousi, sitä pidempi on värähdysaika.' },
             { key: 'none', label: 'Jousen jäykkyys ei vaikuta värähdysaikaan.' },
@@ -2278,7 +2313,7 @@
       ];
 
       /* ===================================================================
-         2B. MONIVALINTAKOE (TASO 4: 12 VÄRÄHTELYKYSYMYSTÄ + ANIMAATIOT)
+         2B. MONIVALINTAKOE (TASO 4: 14 VÄRÄHTELYKYSYMYSTÄ + ANIMAATIOT)
          =================================================================== */
       var QUIZ_QUESTIONS = [
         {
@@ -2320,9 +2355,47 @@
           ]
         },
         {
+          category: 'Heiluriliike',
+          anim: 'pendulum_4',
+          text: '3. Miten heiluriliikkeessä punnuksen massa ja heilurin pituus vaikuttavat heilahdusaikaan?',
+          options: [
+            'Heilurin punnuksen massan kasvattaminen ei vaikuta heilahdusaikaan. Heilurin pituuden kasvattaminen pidentää heilahdusaikaa.',
+            'Heilurin punnuksen massan kasvattaminen lyhentää heilahdusaikaa. Heilurin pituuden kasvattaminen ei vaikuta heilahdusaikaan.',
+            'Heilurin punnuksen massan kasvattaminen ei vaikuta heilahdusaikaan. Heilurin pituuden kasvattaminen lyhentää heilahdusaikaa.',
+            'Heilurin punnuksen massan kasvattaminen pidentää heilahdusaikaa. Heilurin pituuden kasvattaminen pidentää heilahdusaikaa.'
+          ],
+          correctIndex: 0,
+          explanationCorrect: 'Animaatiosta näkyy, että samanpituiset heilurit liikkuvat täysin samaan tahtiin, olipa punnus kevyt tai painava – massa ei siis vaikuta heilahdusaikaan. Pidempi heiluri kulkee pidemmän matkan ja heilahtaa hitaammin, joten heilahdusaika pitenee.',
+          wrongExplanations: [
+            '',
+            'Katso animaatiosta kahta lyhyttä ja kahta pitkää heiluria: kevyt ja painava punnus pysyvät täysin samassa tahdissa, joten massa ei vaikuta. Sen sijaan pitkät heilurit liikkuvat selvästi hitaammin kuin lyhyet, eli pituus pidentää heilahdusaikaa.',
+            'Osuit oikeaan siinä, että massa ei vaikuta, mutta pituuden vaikutus meni toisin päin. Animaatiosta näkyy, että lyhyet heilurit ehtivät edestakaisin nopeammin ja pitkät heilurit liikkuvat hitaammin – pidempi heiluri siis pidentää heilahdusaikaa.',
+            'Pidempi heiluri tosiaan pidentää heilahdusaikaa, mutta vertaa animaatiossa samanpituisten heilureiden kevyttä ja painavaa punnusta: ne liikkuvat täysin samassa tahdissa. Punnuksen massa ei siis vaikuta heilahdusaikaan.'
+          ]
+        },
+        {
+          category: 'Jousivärähtely',
+          anim: 'spring_4',
+          text: '4. Miten jousivärähtelyssä punnuksen massa ja värähtelyn laajuus eli amplitudi vaikuttavat värähdysaikaan?',
+          options: [
+            'Punnuksen massan kasvattaminen ei vaikuta värähdysaikaan. Amplitudin kasvattaminen pidentää värähdysaikaa.',
+            'Punnuksen massan kasvattaminen pidentää värähdysaikaa. Amplitudin kasvattaminen pidentää värähdysaikaa.',
+            'Punnuksen massan kasvattaminen pidentää värähdysaikaa. Amplitudin kasvattaminen ei vaikuta värähdysaikaan.',
+            'Punnuksen massan kasvattaminen lyhentää värähdysaikaa. Amplitudin kasvattaminen ei vaikuta värähdysaikaan.'
+          ],
+          correctIndex: 2,
+          explanationCorrect: 'Animaatiosta näkyy, että samanpainoiset punnukset värähtelevät täysin samassa tahdissa, vaikka toinen liikkuu paljon laajemmin – amplitudi ei siis vaikuta värähdysaikaan. Painavammat punnukset liikkuvat selvästi hitaammin, joten suurempi massa pidentää värähdysaikaa.',
+          wrongExplanations: [
+            'Vertaa animaatiossa kahta samanpainoista punnusta: vaikka toinen liikkuu paljon laajemmin, ne käyvät ylhäällä ja alhaalla täsmälleen samalla hetkellä. Amplitudi ei siis vaikuta, vaan nimenomaan painavampi punnus hidastaa liikettä ja pidentää värähdysaikaa.',
+            'Suurempi massa tosiaan pidentää värähdysaikaa, mutta katso samanpainoisten punnusten paria animaatiossa: pienen ja suuren amplitudin punnukset pysyvät täysin samassa tahdissa. Kun jousta venytetään enemmän, se myös vetää kovempaa, joten värähdysaika pysyy samana.',
+            '',
+            'Osuit oikeaan siinä, että amplitudi ei vaikuta, mutta massan vaikutus meni toisin päin. Painavampi punnus on raskaampi saada liikkeelle ja pysäyttää, joten animaatiossa painavat punnukset värähtelevät selvästi hitaammin – suurempi massa siis pidentää värähdysaikaa.'
+          ]
+        },
+        {
           category: 'Arjen värähtely',
           anim: 'swing',
-          text: '3. Koulun pihan keinu tekee yhden kokonaisen edestakaisen heilahduksen ajassa 2 sekuntia. Mikä on keinun taajuus?',
+          text: '5. Koulun pihan keinu tekee yhden kokonaisen edestakaisen heilahduksen ajassa 2 sekuntia. Mikä on keinun taajuus?',
           options: ['2 Hz', '1 Hz', '0,5 Hz', '0,25 Hz'],
           correctIndex: 2,
           explanationCorrect: 'Kun yksi kokonainen heilahdus kestää kaksi sekuntia, yhden sekunnin aikana keinu ehtii liikkua vasta puolet matkasta. Puoli heilahdusta sekunnissa on 0,5 Hz.',
@@ -2336,7 +2409,7 @@
         {
           category: 'Arjen värähtely',
           anim: 'washer',
-          text: '4. Pesukone värähtelee 10 Hz taajuudella. Mikä on pesukoneen värähtelyn värähdysaika?',
+          text: '6. Pesukone värähtelee 10 Hz taajuudella. Mikä on pesukoneen värähtelyn värähdysaika?',
           options: ['10 s', '0,1 s', '1 s', '0,01 s'],
           correctIndex: 1,
           explanationCorrect: 'Taajuus 10 Hz tarkoittaa, että moottori värähtää kymmenen kertaa yhden sekunnin aikana. Silloin yksi värähdys vie kymmenesosan sekunnista eli 0,1 s.',
@@ -2350,7 +2423,7 @@
         {
           category: 'Arjen värähtely',
           anim: 'ruler',
-          text: '5. Pöydän reunalta ulos työntyvä muoviviivoitin näpäytetään värähtelemään. Yksi kokonainen edestakainen värähdys kestää 0,2 sekuntia. Mikä on viivoittimen taajuus?',
+          text: '7. Pöydän reunalta ulos työntyvä muoviviivoitin näpäytetään värähtelemään. Yksi kokonainen edestakainen värähdys kestää 0,2 sekuntia. Mikä on viivoittimen taajuus?',
           options: ['0,2 Hz', '2 Hz', '10 Hz', '5 Hz'],
           correctIndex: 3,
           explanationCorrect: 'Kun yksi värähdys kestää 0,2 sekuntia, niitä mahtuu yhteen kokonaiseen sekuntiin viisi peräkkäin. Viisi värähdystä sekunnissa tarkoittaa taajuutta 5 Hz.',
@@ -2364,7 +2437,7 @@
         {
           category: 'Arjen värähtely',
           anim: 'buoy',
-          text: '6. Järven laineet keinuttavat laituria ylös ja alas taajuudella 0,25 Hz. Kuinka kauan kestää yksi kokonainen keinahdus?',
+          text: '8. Järven laineet keinuttavat laituria ylös ja alas taajuudella 0,25 Hz. Kuinka kauan kestää yksi kokonainen keinahdus?',
           options: ['4 s', '0,25 s', '2 s', '2,5 s'],
           correctIndex: 0,
           explanationCorrect: 'Taajuus 0,25 Hz tarkoittaa, että yhden sekunnin aikana tapahtuu vasta neljäsosa kokonaisesta keinahduksesta. Koko keinahdukseen tarvitaan siis neljä sekuntia.',
@@ -2378,7 +2451,7 @@
         {
           category: 'Arjen värähtely',
           anim: 'speaker',
-          text: '7. Bassokaiuttimen kalvo värähtelee taajuudella 100 Hz. Mikä on kaiutinkalvon värähdysaika?',
+          text: '9. Bassokaiuttimen kalvo värähtelee taajuudella 100 Hz. Mikä on kaiutinkalvon värähdysaika?',
           options: ['0,1 s', '100 s', '0,001 s', '0,01 s'],
           correctIndex: 3,
           explanationCorrect: 'Kalvo tekee sata kokonaista värähdystä yhdessä sekunnissa, joten yksi värähdys kestää sadasosan sekunnista eli 0,01 s.',
@@ -2392,7 +2465,7 @@
         {
           category: 'Usean värähdyksen mittaus',
           anim: 'pendulum_count',
-          text: '8. Oppilas mittaa sekuntikellolla, että heiluri tekee 10 kokonaista heilahdusta ajassa 20 sekuntia. Mikä on heilurin heilahdusaika?',
+          text: '10. Oppilas mittaa sekuntikellolla, että heiluri tekee 10 kokonaista heilahdusta ajassa 20 sekuntia. Mikä on heilurin heilahdusaika?',
           options: ['0,5 s', '2 s', '10 s', '200 s'],
           correctIndex: 1,
           explanationCorrect: 'Kun 20 sekunnin kokonaisaika jaetaan tasaisesti kymmenen samanlaisen heilahduksen kesken, jokainen heilahdus kestää 2 sekuntia.',
@@ -2406,7 +2479,7 @@
         {
           category: 'Usean värähdyksen mittaus',
           anim: 'spring_count',
-          text: '9. Jousen päässä oleva punnus värähtelee 10 kertaa ajassa 5 sekuntia. Kuinka pitkä on punnuksen värähdysaika?',
+          text: '11. Jousen päässä oleva punnus värähtelee 10 kertaa ajassa 5 sekuntia. Kuinka pitkä on punnuksen värähdysaika?',
           options: ['0,5 s', '2 s', '1,5 s', '50 s'],
           correctIndex: 0,
           explanationCorrect: 'Kun kymmenen värähdystä tapahtuu 5 sekunnissa, yhdessä sekunnissa ehtii tapahtua kaksi värähdystä. Siksi yksi värähdys kestää puoli sekuntia eli 0,5 s.',
@@ -2420,7 +2493,7 @@
         {
           category: 'Usean värähdyksen mittaus',
           anim: 'swing_slow',
-          text: '10. Keinu heilahtaa 5 kokonaista kertaa edestakaisin ajassa 15 sekuntia. Mikä on keinun heilahdusaika?',
+          text: '12. Keinu heilahtaa 5 kokonaista kertaa edestakaisin ajassa 15 sekuntia. Mikä on keinun heilahdusaika?',
           options: ['0,33 s', '10 s', '3 s', '75 s'],
           correctIndex: 2,
           explanationCorrect: 'Kun viisi samanlaista heilahdusta kestää yhteensä 15 sekuntia, yksi heilahdus kestää viidesosan ajasta eli 3 sekuntia.',
@@ -2434,7 +2507,7 @@
         {
           category: 'Luonnon värähtely',
           anim: 'bird',
-          text: '11. Suuri merikotka lentää tasaisesti, ja sen leveät siivet värähtelevät ylös ja alas taajuudella 2 Hz. Kuinka kauan kestää yksi kokonainen siivenisku (siipien värähdysaika)?',
+          text: '13. Suuri merikotka lentää tasaisesti, ja sen leveät siivet värähtelevät ylös ja alas taajuudella 2 Hz. Kuinka kauan kestää yksi kokonainen siivenisku (siipien värähdysaika)?',
           options: ['2 s', '0,5 s', '1 s', '0,2 s'],
           correctIndex: 1,
           explanationCorrect: 'Taajuus 2 Hz tarkoittaa, että merikotkan siivet lyövät kaksi kokonaista kertaa yhden sekunnin aikana. Siksi yhteen siiveniskuun kuluu puolet sekunnista eli 0,5 s.',
@@ -2448,7 +2521,7 @@
         {
           category: 'Usean värähdyksen mittaus',
           anim: 'strip',
-          text: '12. Pöytään kiinnitetty teräsliuska värähtelee edestakaisin 20 kertaa ajassa 4 sekuntia. Mikä on teräsliuskan taajuus?',
+          text: '14. Pöytään kiinnitetty teräsliuska värähtelee edestakaisin 20 kertaa ajassa 4 sekuntia. Mikä on teräsliuskan taajuus?',
           options: ['0,2 Hz', '4 Hz', '5 Hz', '80 Hz'],
           correctIndex: 2,
           explanationCorrect: 'Taajuus kertoo, montako värähdystä ehtii tapahtua yhdessä sekunnissa. Kun neljässä sekunnissa tulee 20 värähdystä, yhtä sekuntia kohden tulee viisi värähdystä eli 5 Hz.',
@@ -2502,8 +2575,8 @@
 
       var canvas = null;
       var ctx = null;
-      var canvasW = 800;
-      var canvasH = 430;
+      var canvasW = 440;
+      var canvasH = 440;
       var dpr = 1;
       var lastFrameTime = null;
       var animFrameId = null;
@@ -2570,7 +2643,7 @@
         };
       }
 
-      /** Integrointi: RK4 (8 ala-askelta) heilurille ja tarkka harmoninen vaihe jousipunnukselle */
+      /** Integrointi: RK4 (8 ala-askelta) heilurille ja tarkka harmoninen vaihe jousivärähtelijälle */
       function stepPhysics(simDt) {
         if (simDt <= 0) return;
         var sys = getActiveSystem();
@@ -2636,7 +2709,7 @@
         var wrapper = document.getElementById('canvas-wrapper');
         if (!wrapper || !canvas) return;
         var rect = wrapper.getBoundingClientRect();
-        var w = rect.width > 40 ? rect.width : 800;
+        var w = rect.width > 40 ? rect.width : 440;
         var h = rect.height > 40 ? rect.height : 440;
 
         dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -2774,7 +2847,7 @@
         ctx.lineTo(w / 2 - 2, h / 2 - 4.5);
         ctx.stroke();
 
-        // Massateksti vain Tasoissa 1 ja 3 (Tasossa 2 täysin puhdas kuparipunnus!)
+        // Massateksti vain Tasoissa 1 ja 3 (Tasossa 2 täysin puhdas kuparipunnus)
         if (showMassLabel) {
           var label = fmtMass(massGrams);
           ctx.font = '800 ' + (w < 34 ? '9.5px' : '10.5px') + ' ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -2813,19 +2886,20 @@
         var pivotX = safe.centerX;
         var pivotY = safe.top + 12;
         var availH = safe.bottom - pivotY - 38;
+        // Varmistetaan, että 30° maksimikulma mahtuu aina kankaalle muuttamatta pituutta kulmaa säätäessä
+        var maxHalfSpan = Math.max(80, safe.freeW * 0.5 - 34);
+        var maxLpxByWidth = maxHalfSpan / Math.sin((30 * Math.PI) / 180);
+        var effH = Math.min(availH, maxLpxByWidth / 0.84);
 
         // Kiinteä langan pituus Lpx riippuu vain heilurin pituudesta L (ei amplitudista θ₀)
         var Lpx;
         if (sys.isChallenge) {
-          Lpx = sys.L > 2.2 ? availH * 0.84 : availH * 0.58;
+          Lpx = sys.L > 2.2 ? effH * 0.84 : effH * 0.58;
         } else {
           var frac = (sys.L - 1.0) / 1.0; // 0..1 (1,0 m .. 2,0 m)
-          Lpx = availH * (0.56 + frac * 0.28);
+          Lpx = effH * (0.56 + frac * 0.28);
         }
-        Lpx = Math.max(90, Math.min(Lpx, availH * 0.88));
-
-        // Yläkiinnike
-        drawCeilingMount(pivotX, pivotY, 44);
+        Lpx = Math.max(90, Math.min(Lpx, effH * 0.88));
 
         // Astelevy kiinnityspisteessä
         var arcR = 54;
@@ -2953,9 +3027,9 @@
         // Kuparipunnus kääntyy langan suuntaan (-state.theta)
         drawWeight(bobX, bobY, sys.massGrams, -state.theta, !sys.isChallenge);
 
-        // Oikean yläkulman tunniste (Tasossa 2 EI pituutta L eikä massaa m!)
+        // Oikean yläkulman tunniste (Tasossa 2 ei pituutta L eikä massaa m)
         ctx.save();
-        ctx.font = '700 12px system-ui, sans-serif';
+        ctx.font = '700 11.5px system-ui, sans-serif';
         ctx.fillStyle = '#64748b';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'top';
@@ -2966,7 +3040,7 @@
         ctx.restore();
       }
 
-      /** Piirtää kierrejousen simulaation senttimetriasteikolla ja ääriasentopalloilla */
+      /** Piirtää jousivärähtelijän simulaation senttimetriasteikolla ja ääriasentopalloilla */
       function drawSpringScene(sys, safe) {
         var cx = safe.centerX - 18;
         if (cx < safe.left + 44) cx = safe.left + 44;
@@ -3029,7 +3103,7 @@
         }
         ctx.restore();
 
-        // Kierrejousen ylä- ja alaääriasentojen pallomerkinnät (vastaa heilurin palloja)
+        // Kierrejousen ylä- ja alaääriasentojen pallomerkinnät
         var extTopY = eqY - ampPx;
         var extBotY = eqY + ampPx;
 
@@ -3102,15 +3176,15 @@
         // Kuparipunnus (pystysuorassa, Tasossa 2 ilman tekstiä)
         drawWeight(cx, bobY, sys.massGrams, 0, !sys.isChallenge);
 
-        // Oikean yläkulman tunniste (Tasossa 2 EI jousivakiota k eikä massaa m!)
+        // Oikean yläkulman tunniste (Tasossa 2 ei jousivakiota k eikä massaa m)
         ctx.save();
         ctx.font = '700 12px system-ui, sans-serif';
         ctx.fillStyle = '#64748b';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'top';
         var topLabel = sys.isChallenge
-          ? (sys.challenge.name + ' • Jousipunnus')
-          : ('Jousipunnus • k = ' + sys.k + ' N/m • A = ' + sys.ampCm + ' cm');
+          ? (sys.challenge.name + ' • Jousivärähtelijä')
+          : ('Jousivärähtelijä • k = ' + sys.k + ' N/m • A = ' + sys.ampCm + ' cm');
         ctx.fillText(topLabel, canvasW - 14, 12);
         ctx.restore();
       }
@@ -3210,10 +3284,10 @@
           if (state.swHintText) {
             st.textContent = state.swHintText;
             st.classList.add('hint');
-          } else if (state.swRunning) {
-            st.textContent = state.isOscillating ? 'Mittaa (' + fmtScale(state.timeScale) + ')' : 'Liike tauolla';
+            st.classList.remove('hidden');
           } else {
-            st.textContent = state.swTime > 0 ? 'Pysäytetty' : 'Tauolla';
+            st.textContent = '';
+            st.classList.add('hidden');
           }
         }
       }
@@ -3255,12 +3329,12 @@
         var sys = getActiveSystem();
         if (sys.isChallenge) {
           // Tasossa 2 ei näytetä massaa, pituutta eikä jousivakiota lokissa
-          return sys.challenge.name + ' (' + (sys.type === 'pendulum' ? 'Heiluri' : 'Jousipunnus') + ')';
+          return sys.challenge.name + ' (' + (sys.type === 'pendulum' ? 'Heiluri' : 'Jousivärähtelijä') + ')';
         }
         if (sys.type === 'pendulum') {
           return 'Heiluri: L=' + fmtFi(sys.L, 1) + ' m, m=' + fmtMass(sys.massGrams) + ', θ₀=' + sys.theta0Deg + '°';
         }
-        return 'Jousi: k=' + sys.k + ' N/m, m=' + fmtMass(sys.massGrams) + ', A=' + sys.ampCm + ' cm';
+        return 'Jousivärähtelijä: k=' + sys.k + ' N/m, m=' + fmtMass(sys.massGrams) + ', A=' + sys.ampCm + ' cm';
       }
 
       function addMeasurementLog(timeSec) {
@@ -3322,14 +3396,16 @@
          =================================================================== */
       function setFreeType(type, silent) {
         state.freeType = type;
-        document.getElementById('btn-type-pendulum').classList.toggle('active', type === 'pendulum');
-        document.getElementById('btn-type-spring').classList.toggle('active', type === 'spring');
         var topPendBtn = document.getElementById('btn-top-pendulum');
         var topSprBtn = document.getElementById('btn-top-spring');
         if (topPendBtn) topPendBtn.classList.toggle('active', type === 'pendulum');
         if (topSprBtn) topSprBtn.classList.toggle('active', type === 'spring');
-        document.getElementById('controls-pendulum').classList.toggle('hidden', type !== 'pendulum');
-        document.getElementById('controls-spring').classList.toggle('hidden', type !== 'spring');
+
+        var ctrlPend = document.getElementById('controls-pendulum');
+        var ctrlSpr = document.getElementById('controls-spring');
+        if (ctrlPend) ctrlPend.classList.toggle('hidden', type !== 'pendulum');
+        if (ctrlSpr) ctrlSpr.classList.toggle('hidden', type !== 'spring');
+
         updateInputLabels();
         updateAngleGuideNote();
         if (!silent) {
@@ -3410,8 +3486,21 @@
         clearInputValidationStates();
       }
 
+      /** Palauttaa Tason 2 aktiivisen tapauksen aiemmin syötetyt arvot kenttiin */
+      function restoreChallengeInputs() {
+        var ch = CHALLENGES[state.challengeIndex];
+        var inpT = document.getElementById('input-time');
+        var inpF = document.getElementById('input-freq');
+        if (inpT) {
+          inpT.value = (ch && ch.measuredT !== null) ? fmtFi(ch.measuredT, 2) : '';
+        }
+        if (inpF) {
+          inpF.value = (ch && ch.measuredF !== null) ? fmtFi(ch.measuredF, 2) : '';
+        }
+      }
+
       /* ===================================================================
-         8. TASOJEN VAIHTO, MITTAUSTAULUKKO JA TUTKIMUSKYSYMYKSET
+         8. TASOJEN VAIHTO, HAASTETAPAUKSET JA TUTKIMUSKYSYMYKSET
          =================================================================== */
       function selectLevel(lvl) {
         var prevLevel = state.level;
@@ -3421,6 +3510,11 @@
         });
 
         var isQuiz = (lvl === 4);
+        var mainContainer = document.querySelector('.main-container');
+        if (mainContainer) {
+          mainContainer.classList.toggle('level-4-layout', isQuiz);
+        }
+
         document.getElementById('canvas-top-bar').classList.toggle('hidden', isQuiz || lvl === 2);
         document.getElementById('canvas-control-strip').classList.toggle('hidden', isQuiz);
         document.getElementById('canvas-wrapper').classList.toggle('hidden', isQuiz);
@@ -3434,28 +3528,33 @@
 
         clearAnswerFeedback();
 
+        // Nollataan mittausloki aina kun siirrytään tasosta toiseen
+        state.logs = [];
+        renderMeasurementLog();
+
         if (isQuiz) {
           state.isOscillating = false;
           state.swRunning = false;
+          state.quizAnimTime = 0;
           renderQuizPanel();
           updateBadges();
           return;
         }
 
         if (lvl === 2) {
-          renderChallengeTable();
-          document.getElementById('input-time').value = '';
-          document.getElementById('input-freq').value = '';
+          renderChallengeCards();
+          restoreChallengeInputs();
         } else if (lvl === 3) {
           var q = RESEARCH_QUESTIONS[state.researchIndex];
           setFreeType(q.type, true);
+          closeResearchHint();
           renderResearchPanel();
         }
 
         updateAngleGuideNote();
+        resizeCanvas();
         pauseAndResetToExtreme();
         updateBadges();
-        renderMeasurementLog();
 
         if (prevLevel === 4) {
           resizeCanvas();
@@ -3463,45 +3562,41 @@
         }
       }
 
-      function renderChallengeTable() {
-        var tbody = document.getElementById('challenge-tbody');
-        if (!tbody) return;
+      function renderChallengeCards() {
+        var grid = document.getElementById('challenge-grid');
+        if (!grid) return;
 
-        tbody.innerHTML = CHALLENGES.map(function (ch, idx) {
-          var cls = [];
-          if (idx === state.challengeIndex) cls.push('active-row');
-          if (ch.solved) cls.push('solved-row');
-          var sysName = ch.type === 'pendulum' ? 'Heiluri' : 'Jousipunnus';
-          var paramText = ch.type === 'pendulum'
-            ? ('L = ' + fmtFi(ch.L, 2) + ' m')
-            : ('k = ' + fmtFi(ch.k, 1) + ' N/m');
-          var ampText = ch.type === 'pendulum' ? (ch.theta0Deg + '°') : (ch.ampCm + ' cm');
-          var measT = ch.measuredT !== null ? (fmtFi(ch.measuredT, 2) + ' s') : '–';
-          var measF = ch.measuredF !== null ? (fmtFi(ch.measuredF, 2) + ' Hz') : '–';
-          var statusText = ch.solved ? '✓ Ratkaistu' : (idx === state.challengeIndex ? '▶ Valittu' : 'Mittaamatta');
+        grid.innerHTML = CHALLENGES.map(function (ch, idx) {
+          var cls = ['challenge-card'];
+          if (idx === state.challengeIndex) cls.push('active');
+
+          var statusText = '';
+          if (ch.status === 'correct') {
+            cls.push('status-correct');
+            statusText = '✓ Oikein';
+          } else if (ch.status === 'partial') {
+            cls.push('status-partial');
+            statusText = 'Osittain oikein';
+          } else if (ch.status === 'wrong') {
+            cls.push('status-wrong');
+            statusText = 'Väärin';
+          }
 
           return (
-            '<tr class="' + cls.join(' ') + '" data-ch-idx="' + idx + '">' +
-              '<td>' + ch.name + '</td>' +
-              '<td>' + sysName + '</td>' +
-              '<td class="mono-nums">' + fmtMass(ch.massGrams) + '</td>' +
-              '<td class="mono-nums">' + paramText + '</td>' +
-              '<td class="mono-nums">' + ampText + '</td>' +
-              '<td class="mono-nums">' + measT + '</td>' +
-              '<td class="mono-nums">' + measF + '</td>' +
-              '<td>' + statusText + '</td>' +
-            '</tr>'
+            '<button type="button" class="' + cls.join(' ') + '" data-ch-idx="' + idx + '">' +
+              '<span class="challenge-card-title">' + ch.name + '</span>' +
+              (statusText ? '<span class="challenge-card-status">' + statusText + '</span>' : '') +
+            '</button>'
           );
         }).join('');
 
-        tbody.querySelectorAll('tr').forEach(function (row) {
-          row.addEventListener('click', function () {
-            var idx = Number(row.getAttribute('data-ch-idx'));
+        grid.querySelectorAll('.challenge-card').forEach(function (card) {
+          card.addEventListener('click', function () {
+            var idx = Number(card.getAttribute('data-ch-idx'));
             state.challengeIndex = idx;
-            document.getElementById('input-time').value = '';
-            document.getElementById('input-freq').value = '';
             clearAnswerFeedback();
-            renderChallengeTable();
+            restoreChallengeInputs();
+            renderChallengeCards();
             pauseAndResetToExtreme();
           });
         });
@@ -3517,12 +3612,17 @@
         var isFailed = !q.solved && q.locked;
 
         document.getElementById('rq-counter').textContent = 'Kysymys ' + (state.researchIndex + 1) + ' / ' + RESEARCH_QUESTIONS.length;
-        document.getElementById('rq-sys-badge').textContent = q.type === 'pendulum' ? 'Heiluri' : 'Jousipunnus';
+        document.getElementById('rq-sys-badge').textContent = q.type === 'pendulum' ? 'Heiluri' : 'Jousivärähtelijä';
         document.getElementById('rq-subnote').textContent = q.solved
           ? '✓ Ratkaistu'
           : (isFailed ? '✗ Lukittu (2 väärää vastausta)' : (isRetry ? '⚠ 1 yritys jäljellä' : 'Tutki ja vastaa'));
         document.getElementById('rq-question-text').textContent = q.text;
         document.getElementById('rq-special-notice').classList.toggle('hidden', state.researchIndex !== 2);
+
+        var rqHintBox = document.getElementById('rq-hint-box');
+        if (rqHintBox) {
+          rqHintBox.innerHTML = q.hint || '';
+        }
 
         // Kysymysnumeropillerit (keltainen = 1 väärä, vihreä = ratkaistu, punainen = 2 väärää/lukittu)
         var pills = document.getElementById('rq-pills');
@@ -3638,132 +3738,336 @@
           }
         } else {
           fb.classList.add('hidden');
-          fb.innerHTML = '';
         }
 
         document.getElementById('btn-rq-prev').disabled = state.researchIndex === 0;
         document.getElementById('btn-rq-next').disabled = state.researchIndex === RESEARCH_QUESTIONS.length - 1;
-        document.getElementById('rq-summary').classList.toggle('hidden', !RESEARCH_QUESTIONS.every(function (item) { return item.solved; }));
+
+        // Näytetään yhteenveto aina kun kaikki 6 kysymystä on käyty läpi (ratkaistu tai lukittu)
+        var allCompleted = RESEARCH_QUESTIONS.every(function (item) { return item.solved || item.locked; });
+        var solvedCount = RESEARCH_QUESTIONS.filter(function (item) { return item.solved; }).length;
+        var summary = document.getElementById('rq-summary');
+        var summaryTitle = document.getElementById('rq-summary-title');
+        if (summaryTitle) {
+          summaryTitle.textContent = solvedCount === RESEARCH_QUESTIONS.length
+            ? 'Kaikki 6 tutkimuskysymystä ratkaistu!'
+            : 'Kaikki 6 tutkimuskysymystä käyty läpi! (' + solvedCount + ' / ' + RESEARCH_QUESTIONS.length + ' oikein)';
+        }
+        if (summary) {
+          summary.classList.toggle('hidden', !allCompleted);
+        }
         updateAngleGuideNote();
       }
 
+      function closeResearchHint() {
+        var box = document.getElementById('rq-hint-box');
+        var btn = document.getElementById('btn-rq-hint');
+        var chev = document.getElementById('rq-hint-chevron');
+        if (box) box.classList.add('hidden');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+        if (chev) chev.textContent = '▾';
+      }
+
+      function toggleResearchHint() {
+        var box = document.getElementById('rq-hint-box');
+        var btn = document.getElementById('btn-rq-hint');
+        var chev = document.getElementById('rq-hint-chevron');
+        if (!box) return;
+        var isHidden = box.classList.toggle('hidden');
+        if (btn) btn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+        if (chev) chev.textContent = isHidden ? '▾' : '▴';
+      }
+
       function selectResearchQuestion(idx) {
+        if (idx < 0 || idx >= RESEARCH_QUESTIONS.length) return;
         state.researchIndex = idx;
         var q = RESEARCH_QUESTIONS[idx];
         setFreeType(q.type, true);
+        closeResearchHint();
         renderResearchPanel();
         pauseAndResetToExtreme();
       }
 
-      /* ===================================================================
-         8B. TASO 4: MONIVALINTAKOKEEN LOGIIKKA, PIIRTO JA ANIMAATIOT
-         =================================================================== */
-      function resetCurrentQuiz() {
-        state.quizAnswers = new Array(QUIZ_QUESTIONS.length).fill(null);
-        state.quizIndex = 0;
-        renderQuizPanel();
+      function resetResearchQuestions() {
+        RESEARCH_QUESTIONS.forEach(function (item) {
+          item.selectedKey = null;
+          item.attempts = 0;
+          item.locked = false;
+          item.solved = false;
+        });
+        selectResearchQuestion(0);
         updateBadges();
       }
 
-      function renderQuizPanel() {
-        var questions = QUIZ_QUESTIONS;
-        var answers = state.quizAnswers;
-        var q = questions[state.quizIndex];
-        var selected = answers[state.quizIndex];
-        var isLocked = (selected !== null);
-        var letters = ['A', 'B', 'C', 'D'];
+      /* ===================================================================
+         9. VASTAUSTEN TARKISTUS (TASO 1 JA TASO 2: ±4 % SUHTEELLINEN RAJA)
+         =================================================================== */
+      function setFieldValidation(inputId, statusId, status, labelText) {
+        var inp = document.getElementById(inputId);
+        var st = document.getElementById(statusId);
+        if (inp) {
+          inp.classList.remove('input-correct', 'input-wrong');
+          if (status === 'correct') inp.classList.add('input-correct');
+          else if (status === 'wrong') inp.classList.add('input-wrong');
+        }
+        if (st) {
+          st.classList.remove('hidden', 'field-status-correct', 'field-status-wrong');
+          if (status === 'correct') {
+            st.classList.add('field-status-correct');
+            st.textContent = labelText || '✓ Oikein';
+          } else if (status === 'wrong') {
+            st.classList.add('field-status-wrong');
+            st.textContent = labelText || '✗ Väärin';
+          } else {
+            st.classList.add('hidden');
+            st.textContent = '';
+          }
+        }
+      }
 
-        document.getElementById('quiz-counter').textContent = 'Kysymys ' + (state.quizIndex + 1) + ' / ' + questions.length;
-        document.getElementById('quiz-cat-badge').textContent = q.category;
-        document.getElementById('quiz-question-text').textContent = q.text;
+      function clearInputValidationStates() {
+        setFieldValidation('input-time', 'status-time-input', null, '');
+        setFieldValidation('input-freq', 'status-freq-input', null, '');
+      }
+
+      function handleAnswerSubmit(e) {
+        e.preventDefault();
+        var sys = getActiveSystem();
+        var exactT = sys.exactT;
+        var exactF = sys.exactF;
+        var isPend = sys.type === 'pendulum';
+        var timeName = isPend ? 'Heilahdusaika T' : 'Värähdysaika T';
+
+        var rawT = document.getElementById('input-time').value;
+        var rawF = document.getElementById('input-freq').value;
+        var userT = parseFiNumber(rawT);
+        var userF = parseFiNumber(rawF);
+
+        var tMissing = rawT.trim() === '';
+        var fMissing = rawF.trim() === '';
+        var tValid = !tMissing && Number.isFinite(userT) && userT > 0;
+        var fValid = !fMissing && Number.isFinite(userF) && userF > 0;
+
+        var TOL = 0.04; // ±4 % suhteellinen virheraja
+        var tRelErr = tValid ? Math.abs(userT - exactT) / exactT : Infinity;
+        var fRelErr = fValid ? Math.abs(userF - exactF) / exactF : Infinity;
+
+        var tOk = tValid && tRelErr <= TOL;
+        var fOk = fValid && fRelErr <= TOL;
+
+        setFieldValidation(
+          'input-time',
+          'status-time-input',
+          tOk ? 'correct' : 'wrong',
+          tOk ? '✓ Oikein' : (tMissing ? '✗ Puuttuu' : (tValid ? '✗ Väärin' : '✗ Virheellinen'))
+        );
+
+        setFieldValidation(
+          'input-freq',
+          'status-freq-input',
+          fOk ? 'correct' : 'wrong',
+          fOk ? '✓ Oikein' : (fMissing ? '✗ Puuttuu' : (fValid ? '✗ Väärin' : '✗ Virheellinen'))
+        );
+
+        if (state.level === 2) {
+          var ch = CHALLENGES[state.challengeIndex];
+          ch.measuredT = tValid ? userT : null;
+          ch.measuredF = fValid ? userF : null;
+          ch.solved = (tOk && fOk);
+          if (tOk && fOk) {
+            ch.status = 'correct';
+          } else if (tOk || fOk) {
+            ch.status = 'partial';
+          } else {
+            ch.status = 'wrong';
+          }
+          renderChallengeCards();
+          updateBadges();
+        }
+
+        // Rakennetaan selkeä, aina päivittyvä palaute
+        var fb = document.getElementById('feedback-area');
+        var tChipText = tOk
+          ? (timeName + ': ✓ ' + fmtFi(userT, 2) + ' s')
+          : (timeName + ': ✗ ' + (tMissing ? 'puuttuu' : (tValid ? fmtFi(userT, 2) + ' s' : 'virheellinen')));
+        var fChipText = fOk
+          ? ('Taajuus f: ✓ ' + fmtFi(userF, 2) + ' Hz')
+          : ('Taajuus f: ✗ ' + (fMissing ? 'puuttuu' : (fValid ? fmtFi(userF, 2) + ' Hz' : 'virheellinen')));
+
+        var chipsHtml =
+          '<div class="l2-result-row mono-nums">' +
+            '<span class="l2-result-chip ' + (tOk ? 'ok' : 'bad') + '">' + tChipText + '</span>' +
+            '<span class="l2-result-chip ' + (fOk ? 'ok' : 'bad') + '">' + fChipText + '</span>' +
+          '</div>';
+
+        var detailsHtml = '';
+
+        if (tOk && fOk) {
+          var exactBoth = (tRelErr <= 0.005 && fRelErr <= 0.005);
+          fb.className = 'feedback feedback-success feedback-pop';
+          detailsHtml =
+            '<strong>' + (exactBoth ? '✓ Tarkasti oikein!' : '✓ Hyväksytty! (Mittaustarkkuuden ±4 % sisällä)') + '</strong> ' +
+            'Molemmat suureet ovat oikein.' +
+            '<div class="feedback-stats mono-nums">' +
+              '<div>Teoreettinen T: <strong>' + fmtFi(exactT, 2) + ' s</strong></div>' +
+              '<div>Teoreettinen f: <strong>' + fmtFi(exactF, 2) + ' Hz</strong></div>' +
+              '<div>Poikkeama T: <strong>' + fmtFi(tRelErr * 100, 1) + ' %</strong></div>' +
+              '<div>Poikkeama f: <strong>' + fmtFi(fRelErr * 100, 1) + ' %</strong></div>' +
+            '</div>';
+        } else {
+          fb.className = 'feedback ' + ((tOk || fOk) ? 'feedback-warning' : 'feedback-error') + ' feedback-pop';
+          var hints = [];
+
+          if (!tOk) {
+            if (tMissing) {
+              hints.push('<strong>' + timeName + '</strong> puuttuu. Mittaa yhden kokonaisen edestakaisen liikkeen aika sekuntikellolla.');
+            } else if (!tValid) {
+              hints.push('<strong>' + timeName + '</strong> ei ole kelvollinen positiivinen luku.');
+            } else if (Math.abs(userT - exactT * 0.5) / (exactT * 0.5) <= 0.12) {
+              hints.push('<strong>' + timeName + ' (' + fmtFi(userT, 2) + ' s):</strong> Tulos on noin puolet liian pieni – mittasit todennäköisesti vain puolen ' + (isPend ? 'heilahduksen' : 'värähdyksen') + ' (ääriasennosta toiseen). Yksi kokonainen liike palaa takaisin lähtöasemaan.');
+            } else if (Math.abs(userT - exactT * 2) / (exactT * 2) <= 0.12) {
+              hints.push('<strong>' + timeName + ' (' + fmtFi(userT, 2) + ' s):</strong> Tulos on noin kaksinkertainen – muista jakaa kokonaisaika mitattujen värähdysten lukumäärällä.');
+            } else if (userT < exactT) {
+              hints.push('<strong>' + timeName + ' (' + fmtFi(userT, 2) + ' s):</strong> Arvo on liian pieni (virhe yli 4 %). Kokeile hidastusta ja mittaa esim. 5 kokonaista liikettä.');
+            } else {
+              hints.push('<strong>' + timeName + ' (' + fmtFi(userT, 2) + ' s):</strong> Arvo on liian suuri (virhe yli 4 %). Kokeile hidastusta ja mittaa esim. 5 kokonaista liikettä.');
+            }
+          }
+
+          if (!fOk) {
+            if (fMissing) {
+              hints.push('<strong>Taajuus f</strong> puuttuu. Laske taajuus kaavalla <span class="mono-nums">f = 1 / T</span>.');
+            } else if (!fValid) {
+              hints.push('<strong>Taajuus f</strong> ei ole kelvollinen positiivinen luku.');
+            } else if (tOk && Math.abs(userF - exactT) / exactT <= 0.08 && Math.abs(exactT - 1) > 0.15) {
+              hints.push('<strong>Taajuus f (' + fmtFi(userF, 2) + ' Hz):</strong> Syötit taajuudeksi lähes saman luvun kuin T. Laske taajuus käänteislukuna <span class="mono-nums">f = 1 / T</span>.');
+            } else if (userF < exactF) {
+              hints.push('<strong>Taajuus f (' + fmtFi(userF, 2) + ' Hz):</strong> Arvo on liian pieni (virhe yli 4 %). Tarkista lasku <span class="mono-nums">f = 1 / T</span> nelilaskimella.');
+            } else {
+              hints.push('<strong>Taajuus f (' + fmtFi(userF, 2) + ' Hz):</strong> Arvo on liian suuri (virhe yli 4 %). Tarkista lasku <span class="mono-nums">f = 1 / T</span> nelilaskimella.');
+            }
+          }
+
+          detailsHtml =
+            '<strong>' + ((tOk || fOk) ? 'Osittain oikein – tarkista punainen kenttä:' : 'Tarkista vastaukset:') + '</strong>' +
+            '<div style="margin-top:6px;">' + hints.join('<br />') + '</div>';
+        }
+
+        fb.innerHTML = chipsHtml + detailsHtml;
+        fb.classList.remove('hidden');
+        fb.classList.remove('feedback-pop');
+        void fb.offsetWidth;
+        fb.classList.add('feedback-pop');
+      }
+
+      /* ===================================================================
+         10. TASO 4: MONIVALINTAKOE JA KYSYMYSKOHTAISET ANIMAATIOT
+         =================================================================== */
+      function renderQuizPanel() {
+        var idx = state.quizIndex;
+        var q = QUIZ_QUESTIONS[idx];
+        var ans = state.quizAnswers[idx];
+        var isAnswered = ans !== null;
 
         var correctCount = 0;
         var answeredCount = 0;
-        for (var i = 0; i < questions.length; i++) {
-          if (answers[i] !== null) {
+        for (var i = 0; i < QUIZ_QUESTIONS.length; i++) {
+          if (state.quizAnswers[i] !== null) {
             answeredCount++;
-            if (answers[i] === questions[i].correctIndex) correctCount++;
+            if (state.quizAnswers[i] === QUIZ_QUESTIONS[i].correctIndex) correctCount++;
           }
         }
-        document.getElementById('quiz-score-inline').textContent = 'Oikein: ' + correctCount + ' / ' + questions.length;
 
+        document.getElementById('quiz-counter').textContent = 'Kysymys ' + (idx + 1) + ' / ' + QUIZ_QUESTIONS.length;
+        document.getElementById('quiz-cat-badge').textContent = q.category;
+        document.getElementById('quiz-score-inline').textContent = 'Oikein: ' + correctCount + ' / ' + QUIZ_QUESTIONS.length;
+        document.getElementById('quiz-question-text').textContent = q.text;
+
+        // Kysymyspillerit
         var pills = document.getElementById('quiz-pills');
-        pills.innerHTML = questions.map(function (item, idx) {
+        pills.innerHTML = QUIZ_QUESTIONS.map(function (item, iIdx) {
           var cls = ['quiz-pill'];
-          if (idx === state.quizIndex) cls.push('active');
-          if (answers[idx] !== null) {
-            cls.push(answers[idx] === item.correctIndex ? 'correct' : 'wrong');
+          if (iIdx === idx) cls.push('active');
+          if (state.quizAnswers[iIdx] !== null) {
+            cls.push(state.quizAnswers[iIdx] === item.correctIndex ? 'correct' : 'wrong');
           }
-          return '<button type="button" class="' + cls.join(' ') + '" data-qidx="' + idx + '">' + (idx + 1) + '</button>';
+          return '<button type="button" class="' + cls.join(' ') + '" data-q-idx="' + iIdx + '">' + (iIdx + 1) + '</button>';
         }).join('');
 
         pills.querySelectorAll('.quiz-pill').forEach(function (btn) {
           btn.addEventListener('click', function () {
-            state.quizIndex = Number(btn.getAttribute('data-qidx'));
+            state.quizIndex = Number(btn.getAttribute('data-q-idx'));
+            state.quizAnimTime = 0;
             renderQuizPanel();
           });
         });
 
+        // Vaihtoehdot (lukitaan heti vastauksen jälkeen)
+        var letters = ['A', 'B', 'C', 'D'];
         var opts = document.getElementById('quiz-options');
-        opts.innerHTML = q.options.map(function (optText, idx) {
+        opts.innerHTML = q.options.map(function (optText, optIdx) {
           var cls = ['quiz-option-btn'];
-          if (isLocked) {
-            if (selected === idx) {
-              cls.push(idx === q.correctIndex ? 'selected-correct' : 'selected-wrong');
-            } else if (idx === q.correctIndex) {
+          if (isAnswered) {
+            if (optIdx === q.correctIndex && ans === optIdx) {
+              cls.push('selected-correct');
+            } else if (optIdx === q.correctIndex) {
               cls.push('reveal-correct');
+            } else if (ans === optIdx) {
+              cls.push('selected-wrong');
             } else {
               cls.push('locked-muted');
             }
           }
           return (
-            '<button type="button" class="' + cls.join(' ') + '" data-opt="' + idx + '"' + (isLocked ? ' disabled' : '') + '>' +
-              '<span class="quiz-option-letter">' + letters[idx] + '</span>' +
+            '<button type="button" class="' + cls.join(' ') + '" data-opt-idx="' + optIdx + '"' + (isAnswered ? ' disabled' : '') + '>' +
+              '<span class="quiz-option-letter">' + letters[optIdx] + '</span>' +
               '<span>' + optText + '</span>' +
             '</button>'
           );
         }).join('');
 
-        if (!isLocked) {
+        if (!isAnswered) {
           opts.querySelectorAll('.quiz-option-btn').forEach(function (btn) {
             btn.addEventListener('click', function () {
-              if (answers[state.quizIndex] !== null) return;
-              answers[state.quizIndex] = Number(btn.getAttribute('data-opt'));
+              if (state.quizAnswers[idx] !== null) return;
+              state.quizAnswers[idx] = Number(btn.getAttribute('data-opt-idx'));
               renderQuizPanel();
               updateBadges();
             });
           });
         }
 
+        // Palaute (7-luokkalaiselle suunnattu selitys ilman matemaattisia kaavoja)
         var fb = document.getElementById('quiz-feedback');
-        if (isLocked) {
-          var isCorrect = (selected === q.correctIndex);
-          fb.className = 'feedback ' + (isCorrect ? 'feedback-success' : 'feedback-error');
-          if (isCorrect) {
+        if (isAnswered) {
+          if (ans === q.correctIndex) {
+            fb.className = 'feedback feedback-success';
             fb.innerHTML = '<strong>✓ Oikein! </strong>' + q.explanationCorrect;
           } else {
-            var wrongText = (q.wrongExplanations && q.wrongExplanations[selected])
-              ? q.wrongExplanations[selected]
-              : q.explanationCorrect;
+            var wrongText = (q.wrongExplanations && q.wrongExplanations[ans]) ? q.wrongExplanations[ans] : q.explanationCorrect;
+            fb.className = 'feedback feedback-error';
             fb.innerHTML =
               '<strong>✗ Väärin. </strong>' + wrongText +
-              '<div style="margin-top:6px;"><strong>Oikea vastaus:</strong> ' + letters[q.correctIndex] + '. ' + q.options[q.correctIndex] + '</div>';
+              '<div style="margin-top:6px;"><strong>Oikea vastaus (' + letters[q.correctIndex] + '):</strong> ' + q.options[q.correctIndex] + '</div>';
           }
           fb.classList.remove('hidden');
         } else {
           fb.classList.add('hidden');
         }
 
-        document.getElementById('btn-quiz-prev').disabled = state.quizIndex === 0;
-        document.getElementById('btn-quiz-next').disabled = state.quizIndex === questions.length - 1;
+        document.getElementById('btn-quiz-prev').disabled = idx === 0;
+        document.getElementById('btn-quiz-next').disabled = idx === QUIZ_QUESTIONS.length - 1;
 
         var summary = document.getElementById('quiz-summary');
-        if (answeredCount === questions.length) {
+        if (answeredCount === QUIZ_QUESTIONS.length) {
+          var pct = Math.round((correctCount / QUIZ_QUESTIONS.length) * 100);
+          var praise = correctCount === QUIZ_QUESTIONS.length
+            ? 'Täydet pisteet! Hallitset värähdysajan ja taajuuden erinomaisesti.'
+            : (correctCount >= 10
+              ? 'Hieno tulos! Hallitset peruskäsitteet ja laskut jo hyvin.'
+              : 'Hyvä harjoitus! Voit kerrata vääriksi menneiden kysymysten selitykset ja aloittaa kokeen uudelleen.');
           summary.innerHTML =
-            '<strong>Monivalintakoe valmis: ' + correctCount + ' / ' + questions.length + ' oikein!</strong>' +
-            (correctCount === questions.length
-              ? 'Upeaa työtä! Hallitset värähdysajan ja taajuuden erinomaisesti.'
-              : 'Voit selata kysymyksiä yllä olevista numeroista ja kerrata selitykset tai aloittaa kokeen alusta.');
+            '<strong>Koe valmis: ' + correctCount + ' / ' + QUIZ_QUESTIONS.length + ' oikein (' + pct + ' %)</strong>' + praise;
           summary.classList.remove('hidden');
         } else {
           summary.classList.add('hidden');
@@ -3772,7 +4076,7 @@
         drawQuizAnimation(state.quizAnimTime);
       }
 
-      /** Piirtää kysymykseen liittyvän visuaalisen fysiikka-animaation Tasossa 4 */
+      /** Piirtää kysymyskohtaisen visuaalisen animaation Tasoon 4 */
       function drawQuizAnimation(t) {
         var qCanvas = document.getElementById('quiz-anim-canvas');
         if (!qCanvas || state.level !== 4) return;
@@ -3793,643 +4097,617 @@
         qCtx.save();
         qCtx.setTransform(qDpr, 0, 0, qDpr, 0, 0);
 
-        // Vaalea siisti tausta
-        qCtx.fillStyle = '#f8fafc';
+        // Valkoinen tausta ja kevyt ruudukko
+        qCtx.fillStyle = '#ffffff';
         qCtx.fillRect(0, 0, w, h);
+        qCtx.strokeStyle = '#f1f5f9';
+        qCtx.lineWidth = 1;
+        qCtx.beginPath();
+        for (var gx = 20; gx < w; gx += 20) {
+          qCtx.moveTo(gx + 0.5, 0);
+          qCtx.lineTo(gx + 0.5, h);
+        }
+        for (var gy = 20; gy < h; gy += 20) {
+          qCtx.moveTo(0, gy + 0.5);
+          qCtx.lineTo(w, gy + 0.5);
+        }
+        qCtx.stroke();
 
-        var anim = QUIZ_QUESTIONS[state.quizIndex].anim;
+        var q = QUIZ_QUESTIONS[state.quizIndex];
+        var anim = q ? q.anim : 'pendulum_def';
         var cx = w * 0.5;
+        var cy = h * 0.5;
 
-        if (anim === 'pendulum_def' || anim === 'pendulum_count') {
-          var T = 2.0;
-          var angle = 0.42 * Math.cos((2 * Math.PI * t) / T);
-          var py = 16;
-          var len = 84;
-          var bx = cx + len * Math.sin(angle);
-          var by = py + len * Math.cos(angle);
+        if (anim === 'pendulum_4') {
+          // Neljä heiluria (2x2: lyhyt/pitkä lanka × kevyt/painava punnus)
+          var maxAng4 = (14 * Math.PI) / 180;
+          var tShort = calcPendulumPeriod(0.45, maxAng4);
+          var tLong = calcPendulumPeriod(1.00, maxAng4);
+          var pItems = [
+            { x: w * 0.125, len: 34, T: tShort, r: 5.5, massLbl: '100 g' },
+            { x: w * 0.375, len: 34, T: tShort, r: 9.5, massLbl: '500 g' },
+            { x: w * 0.625, len: 75, T: tLong,  r: 5.5, massLbl: '100 g' },
+            { x: w * 0.875, len: 75, T: tLong,  r: 9.5, massLbl: '500 g' }
+          ];
+          var pTopY = 22;
+
+          qCtx.save();
+          qCtx.font = '700 10.5px system-ui, sans-serif';
+          qCtx.fillStyle = '#0369a1';
+          qCtx.textAlign = 'center';
+          qCtx.textBaseline = 'middle';
+          qCtx.fillText('Lyhyt lanka', w * 0.25, 10);
+          qCtx.fillText('Pitkä lanka', w * 0.75, 10);
+
+          qCtx.strokeStyle = '#e2e8f0';
+          qCtx.lineWidth = 1.2;
+          qCtx.setLineDash([4, 4]);
+          qCtx.beginPath();
+          qCtx.moveTo(cx, 6);
+          qCtx.lineTo(cx, h - 6);
+          qCtx.stroke();
+          qCtx.restore();
 
           qCtx.fillStyle = '#334155';
-          qCtx.fillRect(cx - 38, py - 5, 76, 6);
+          qCtx.fillRect(w * 0.05, pTopY - 4, w * 0.90, 5);
 
-          qCtx.setLineDash([4, 4]);
-          qCtx.strokeStyle = '#cbd5e1';
-          qCtx.lineWidth = 1.4;
-          qCtx.beginPath();
-          qCtx.moveTo(cx, py);
-          qCtx.lineTo(cx, py + len + 16);
-          qCtx.stroke();
+          for (var pi = 0; pi < pItems.length; pi++) {
+            var p = pItems[pi];
+            var pAng = maxAng4 * Math.cos((2 * Math.PI * t) / p.T);
+            var pbx = p.x + p.len * Math.sin(pAng);
+            var pby = pTopY + p.len * Math.cos(pAng);
 
-          qCtx.strokeStyle = 'rgba(2, 132, 199, 0.35)';
-          qCtx.beginPath();
-          qCtx.arc(cx, py, len, Math.PI / 2 - 0.42, Math.PI / 2 + 0.42);
-          qCtx.stroke();
-          qCtx.setLineDash([]);
-
-          // Ääriasentopallot
-          qCtx.fillStyle = '#bae6fd';
-          qCtx.strokeStyle = '#0284c7';
-          qCtx.lineWidth = 1.5;
-          [-0.42, 0.42].forEach(function (a) {
+            qCtx.save();
+            qCtx.setLineDash([3, 3]);
+            qCtx.strokeStyle = '#cbd5e1';
+            qCtx.lineWidth = 1;
             qCtx.beginPath();
-            qCtx.arc(cx + len * Math.sin(a), py + len * Math.cos(a), 4, 0, Math.PI * 2);
+            qCtx.moveTo(p.x, pTopY);
+            qCtx.lineTo(p.x, pTopY + p.len + 4);
+            qCtx.stroke();
+
+            qCtx.strokeStyle = '#bae6fd';
+            qCtx.beginPath();
+            qCtx.arc(p.x, pTopY, p.len, Math.PI / 2 - maxAng4, Math.PI / 2 + maxAng4);
+            qCtx.stroke();
+            qCtx.restore();
+
+            qCtx.strokeStyle = '#334155';
+            qCtx.lineWidth = 1.8;
+            qCtx.beginPath();
+            qCtx.moveTo(p.x, pTopY);
+            qCtx.lineTo(pbx, pby);
+            qCtx.stroke();
+
+            qCtx.fillStyle = '#0f172a';
+            qCtx.beginPath();
+            qCtx.arc(p.x, pTopY, 2.5, 0, Math.PI * 2);
+            qCtx.fill();
+
+            var pGrad = qCtx.createRadialGradient(pbx - p.r * 0.3, pby - p.r * 0.3, 1, pbx, pby, p.r);
+            pGrad.addColorStop(0, '#fde68a');
+            pGrad.addColorStop(0.55, '#d97706');
+            pGrad.addColorStop(1, '#78350f');
+            qCtx.fillStyle = pGrad;
+            qCtx.strokeStyle = '#78350f';
+            qCtx.lineWidth = 1.2;
+            qCtx.beginPath();
+            qCtx.arc(pbx, pby, p.r, 0, Math.PI * 2);
             qCtx.fill();
             qCtx.stroke();
-          });
 
-          // Lanka ja kuparipunnus
+            qCtx.font = '700 10px ui-monospace, monospace';
+            qCtx.fillStyle = '#475569';
+            qCtx.textAlign = 'center';
+            qCtx.textBaseline = 'middle';
+            qCtx.fillText(p.massLbl, p.x, h - 10);
+          }
+        } else if (anim === 'spring_4') {
+          // Neljä samanjäykkyyksistä jousivärähtelijää (2x2: kevyt/painava massa × pieni/suuri amplitudi)
+          var sItems = [
+            { x: w * 0.125, T: 0.90, amp: 10, bw: 13, bh: 11, ampLbl: 'Pieni amplitudi' },
+            { x: w * 0.375, T: 0.90, amp: 24, bw: 13, bh: 11, ampLbl: 'Suuri amplitudi' },
+            { x: w * 0.625, T: 1.80, amp: 10, bw: 22, bh: 17, ampLbl: 'Pieni amplitudi' },
+            { x: w * 0.875, T: 1.80, amp: 24, bw: 22, bh: 17, ampLbl: 'Suuri amplitudi' }
+          ];
+          var sTopY4 = 20;
+          var sEqY4 = 65;
+
+          qCtx.save();
+          qCtx.font = '700 10.5px system-ui, sans-serif';
+          qCtx.fillStyle = '#0369a1';
+          qCtx.textAlign = 'center';
+          qCtx.textBaseline = 'middle';
+          qCtx.fillText('Kevyt (100 g)', w * 0.25, 10);
+          qCtx.fillText('Painava (400 g)', w * 0.75, 10);
+
+          qCtx.strokeStyle = '#e2e8f0';
+          qCtx.lineWidth = 1.2;
+          qCtx.setLineDash([4, 4]);
+          qCtx.beginPath();
+          qCtx.moveTo(cx, 6);
+          qCtx.lineTo(cx, h - 6);
+          qCtx.stroke();
+
+          qCtx.strokeStyle = '#cbd5e1';
+          qCtx.lineWidth = 1;
+          qCtx.beginPath();
+          qCtx.moveTo(w * 0.04, sEqY4);
+          qCtx.lineTo(w * 0.96, sEqY4);
+          qCtx.stroke();
+          qCtx.restore();
+
+          qCtx.fillStyle = '#334155';
+          qCtx.fillRect(w * 0.05, sTopY4 - 3, w * 0.90, 4);
+
+          for (var si = 0; si < sItems.length; si++) {
+            var sp = sItems[si];
+            var sy4 = sEqY4 + sp.amp * Math.cos((2 * Math.PI * t) / sp.T);
+
+            qCtx.save();
+            var tickX = sp.x + sp.bw * 0.5 + 7;
+            qCtx.strokeStyle = '#7dd3fc';
+            qCtx.lineWidth = 1.4;
+            qCtx.beginPath();
+            qCtx.moveTo(tickX, sEqY4 - sp.amp);
+            qCtx.lineTo(tickX, sEqY4 + sp.amp);
+            qCtx.stroke();
+
+            qCtx.fillStyle = '#0284c7';
+            qCtx.beginPath();
+            qCtx.arc(tickX, sEqY4 - sp.amp, 2.3, 0, Math.PI * 2);
+            qCtx.arc(tickX, sEqY4 + sp.amp, 2.3, 0, Math.PI * 2);
+            qCtx.fill();
+            qCtx.restore();
+
+            var scStart = sTopY4 + 4;
+            var scEnd = sy4 - sp.bh * 0.5;
+            var sCoils = 6;
+            var sStepH = Math.max(2, (scEnd - scStart) / sCoils);
+            qCtx.strokeStyle = '#475569';
+            qCtx.lineWidth = 1.6;
+            qCtx.lineJoin = 'round';
+            qCtx.beginPath();
+            qCtx.moveTo(sp.x, sTopY4 + 1);
+            qCtx.lineTo(sp.x, scStart);
+            for (var sc = 0; sc < sCoils; sc++) {
+              qCtx.lineTo(sp.x + 7, scStart + (sc + 0.25) * sStepH);
+              qCtx.lineTo(sp.x - 7, scStart + (sc + 0.75) * sStepH);
+              qCtx.lineTo(sp.x, scStart + (sc + 1) * sStepH);
+            }
+            qCtx.stroke();
+
+            var sGrad = qCtx.createLinearGradient(sp.x - sp.bw / 2, 0, sp.x + sp.bw / 2, 0);
+            sGrad.addColorStop(0, '#92400e');
+            sGrad.addColorStop(0.45, '#fbbf24');
+            sGrad.addColorStop(1, '#78350f');
+            qCtx.fillStyle = sGrad;
+            qCtx.strokeStyle = '#78350f';
+            qCtx.lineWidth = 1.2;
+            roundedRectPath(qCtx, sp.x - sp.bw / 2, sy4 - sp.bh / 2, sp.bw, sp.bh, 3);
+            qCtx.fill();
+            qCtx.stroke();
+
+            qCtx.font = '700 9.5px system-ui, sans-serif';
+            qCtx.fillStyle = '#475569';
+            qCtx.textAlign = 'center';
+            qCtx.textBaseline = 'middle';
+            qCtx.fillText(sp.ampLbl, sp.x, h - 9);
+          }
+        } else if (anim === 'pendulum_def' || anim === 'pendulum_count') {
+          var pTop = 18;
+          var pLen = 84;
+          var pMaxA = 0.42;
+          var pPeriod = 2.0;
+          var pAng = pMaxA * Math.cos((2 * Math.PI * t) / pPeriod);
+          var px = cx + pLen * Math.sin(pAng);
+          var py = pTop + pLen * Math.cos(pAng);
+
+          qCtx.fillStyle = '#334155';
+          qCtx.fillRect(cx - 28, pTop - 6, 56, 6);
+
+          qCtx.save();
+          qCtx.setLineDash([4, 4]);
+          qCtx.strokeStyle = '#cbd5e1';
+          qCtx.lineWidth = 1.2;
+          qCtx.beginPath();
+          qCtx.moveTo(cx, pTop);
+          qCtx.lineTo(cx, pTop + pLen + 10);
+          qCtx.stroke();
+
+          qCtx.strokeStyle = '#7dd3fc';
+          qCtx.beginPath();
+          qCtx.arc(cx, pTop, pLen, Math.PI / 2 - pMaxA, Math.PI / 2 + pMaxA);
+          qCtx.stroke();
+          qCtx.restore();
+
+          qCtx.fillStyle = '#bae6fd';
+          qCtx.strokeStyle = '#0284c7';
+          qCtx.lineWidth = 1.4;
+          qCtx.beginPath();
+          qCtx.arc(cx - pLen * Math.sin(pMaxA), pTop + pLen * Math.cos(pMaxA), 3.8, 0, Math.PI * 2);
+          qCtx.fill();
+          qCtx.stroke();
+          qCtx.beginPath();
+          qCtx.arc(cx + pLen * Math.sin(pMaxA), pTop + pLen * Math.cos(pMaxA), 3.8, 0, Math.PI * 2);
+          qCtx.fill();
+          qCtx.stroke();
+
           qCtx.strokeStyle = '#334155';
           qCtx.lineWidth = 2;
           qCtx.beginPath();
-          qCtx.moveTo(cx, py);
-          qCtx.lineTo(bx, by);
+          qCtx.moveTo(cx, pTop);
+          qCtx.lineTo(px, py);
           qCtx.stroke();
 
-          qCtx.fillStyle = '#d97706';
+          var pbGrad = qCtx.createRadialGradient(px - 3, py - 3, 1, px, py, 10);
+          pbGrad.addColorStop(0, '#fde68a');
+          pbGrad.addColorStop(0.55, '#d97706');
+          pbGrad.addColorStop(1, '#78350f');
+          qCtx.fillStyle = pbGrad;
           qCtx.strokeStyle = '#78350f';
-          qCtx.lineWidth = 1.5;
+          qCtx.lineWidth = 1.3;
           qCtx.beginPath();
-          qCtx.arc(bx, by, 11, 0, Math.PI * 2);
+          qCtx.arc(px, py, 10, 0, Math.PI * 2);
           qCtx.fill();
           qCtx.stroke();
+
+          qCtx.font = '700 11px system-ui, sans-serif';
+          qCtx.fillStyle = '#475569';
+          qCtx.textAlign = 'left';
+          if (anim === 'pendulum_count') {
+            var cycleT = t % 20;
+            var oscCount = Math.floor(cycleT / 2);
+            qCtx.fillText('Heilahduksia: ' + oscCount + ' / 10', 12, 22);
+            qCtx.font = '700 11px ui-monospace, monospace';
+            qCtx.fillText('Aika: ' + fmtFi(cycleT, 1) + ' s', 12, 40);
+          } else {
+            qCtx.fillText('Ääriasennosta toiseen ja takaisin', 12, 22);
+          }
         } else if (anim === 'spring_def' || anim === 'spring_count') {
-          var Ts = (anim === 'spring_count') ? 0.5 : 1.0;
-          var eqY = 74;
-          var dy = 24 * Math.cos((2 * Math.PI * t) / Ts);
-          var byS = eqY + dy;
+          var spTop = 14;
+          var spEq = 74;
+          var spAmp = 24;
+          var spPeriod = anim === 'spring_count' ? 0.5 : 1.0;
+          var spY = spEq + spAmp * Math.cos((2 * Math.PI * t) / spPeriod);
 
           qCtx.fillStyle = '#334155';
-          qCtx.fillRect(cx - 32, 10, 64, 6);
-
+          qCtx.fillRect(cx - 28, spTop - 5, 56, 5);
+          qCtx.save();
           qCtx.setLineDash([4, 4]);
           qCtx.strokeStyle = '#cbd5e1';
+          qCtx.lineWidth = 1.2;
           qCtx.beginPath();
-          qCtx.moveTo(cx - 48, eqY);
-          qCtx.lineTo(cx + 48, eqY);
+          qCtx.moveTo(cx - 44, spEq);
+          qCtx.lineTo(cx + 44, spEq);
           qCtx.stroke();
-          qCtx.setLineDash([]);
+          qCtx.restore();
 
-          // Kierrejousi
+          qCtx.fillStyle = '#bae6fd';
+          qCtx.strokeStyle = '#0284c7';
+          qCtx.lineWidth = 1.4;
+          qCtx.beginPath();
+          qCtx.arc(cx + 36, spEq - spAmp, 3.5, 0, Math.PI * 2);
+          qCtx.fill();
+          qCtx.stroke();
+          qCtx.beginPath();
+          qCtx.arc(cx + 36, spEq + spAmp, 3.5, 0, Math.PI * 2);
+          qCtx.fill();
+          qCtx.stroke();
+
+          var coilStart = spTop + 4;
+          var coilEnd = spY - 12;
+          var coils = 7;
+          var stepH = Math.max(2, (coilEnd - coilStart) / coils);
+          qCtx.strokeStyle = '#475569';
+          qCtx.lineWidth = 2;
+          qCtx.lineJoin = 'round';
+          qCtx.beginPath();
+          qCtx.moveTo(cx, spTop);
+          qCtx.lineTo(cx, coilStart);
+          for (var cIdx = 0; cIdx < coils; cIdx++) {
+            qCtx.lineTo(cx + 10, coilStart + (cIdx + 0.25) * stepH);
+            qCtx.lineTo(cx - 10, coilStart + (cIdx + 0.75) * stepH);
+            qCtx.lineTo(cx, coilStart + (cIdx + 1) * stepH);
+          }
+          qCtx.stroke();
+
+          var spGrad = qCtx.createLinearGradient(cx - 12, 0, cx + 12, 0);
+          spGrad.addColorStop(0, '#92400e');
+          spGrad.addColorStop(0.45, '#fbbf24');
+          spGrad.addColorStop(1, '#78350f');
+          qCtx.fillStyle = spGrad;
+          qCtx.strokeStyle = '#78350f';
+          qCtx.lineWidth = 1.3;
+          roundedRectPath(qCtx, cx - 12, spY - 11, 24, 22, 4);
+          qCtx.fill();
+          qCtx.stroke();
+
+          qCtx.font = '700 11px system-ui, sans-serif';
+          qCtx.fillStyle = '#475569';
+          qCtx.textAlign = 'left';
+          if (anim === 'spring_count') {
+            var spCycle = t % 5;
+            var spCount = Math.floor(spCycle / 0.5);
+            qCtx.fillText('Värähdyksiä: ' + spCount + ' / 10', 12, 22);
+            qCtx.font = '700 11px ui-monospace, monospace';
+            qCtx.fillText('Aika: ' + fmtFi(spCycle, 1) + ' s', 12, 40);
+          } else {
+            qCtx.fillText('Värähdyksiä yhdessä sekunnissa', 12, 22);
+          }
+        } else if (anim === 'swing' || anim === 'swing_slow') {
+          var swPeriod = anim === 'swing_slow' ? 3.0 : 2.0;
+          var swTop = 18;
+          var swLen = 84;
+          var swAng = 0.44 * Math.cos((2 * Math.PI * t) / swPeriod);
+          var seatX = cx + swLen * Math.sin(swAng);
+          var seatY = swTop + swLen * Math.cos(swAng);
+
+          qCtx.fillStyle = '#334155';
+          qCtx.fillRect(cx - 56, swTop - 5, 112, 6);
+          qCtx.strokeStyle = '#94a3b8';
+          qCtx.lineWidth = 3;
+          qCtx.beginPath();
+          qCtx.moveTo(cx - 50, swTop);
+          qCtx.lineTo(cx - 72, h - 8);
+          qCtx.moveTo(cx + 50, swTop);
+          qCtx.lineTo(cx + 72, h - 8);
+          qCtx.stroke();
+
           qCtx.strokeStyle = '#475569';
           qCtx.lineWidth = 2;
           qCtx.beginPath();
-          qCtx.moveTo(cx, 16);
-          var coils = 8;
-          var topS = 22;
-          var botS = byS - 14;
-          var seg = (botS - topS) / coils;
-          qCtx.lineTo(cx, topS);
-          for (var c = 0; c < coils; c++) {
-            var y0 = topS + c * seg;
-            qCtx.lineTo(cx + 11, y0 + seg * 0.25);
-            qCtx.lineTo(cx - 11, y0 + seg * 0.75);
-            qCtx.lineTo(cx, y0 + seg);
-          }
-          qCtx.lineTo(cx, byS - 10);
-          qCtx.stroke();
-
-          // Punnus
-          qCtx.fillStyle = '#d97706';
-          qCtx.strokeStyle = '#78350f';
-          qCtx.lineWidth = 1.5;
-          roundedRectPath(qCtx, cx - 12, byS - 10, 24, 24, 4);
-          qCtx.fill();
-          qCtx.stroke();
-
-          // 1 sekunnin pulssirengas määritelmätehtävässä
-          if (anim === 'spring_def') {
-            var secFrac = t % 1;
-            var clockX = cx + 82;
-            var clockY = 66;
-            qCtx.strokeStyle = '#cbd5e1';
-            qCtx.lineWidth = 2;
-            qCtx.beginPath();
-            qCtx.arc(clockX, clockY, 20, 0, Math.PI * 2);
-            qCtx.stroke();
-
-            qCtx.strokeStyle = '#0284c7';
-            qCtx.lineWidth = 2.5;
-            qCtx.beginPath();
-            qCtx.moveTo(clockX, clockY);
-            qCtx.lineTo(
-              clockX + 14 * Math.sin(secFrac * Math.PI * 2),
-              clockY - 14 * Math.cos(secFrac * Math.PI * 2)
-            );
-            qCtx.stroke();
-
-            qCtx.font = '700 10px system-ui, sans-serif';
-            qCtx.fillStyle = '#475569';
-            qCtx.textAlign = 'center';
-            qCtx.fillText('1 s', clockX, clockY + 32);
-          }
-        } else if (anim === 'swing' || anim === 'swing_slow') {
-          var Tsw = (anim === 'swing_slow') ? 3.0 : 2.0;
-          var angSw = 0.45 * Math.cos((2 * Math.PI * t) / Tsw);
-          var topY = 18;
-          var ropeL = 82;
-          var sx = cx + ropeL * Math.sin(angSw);
-          var sy = topY + ropeL * Math.cos(angSw);
-
-          // Nurmikko ja keinun teline
-          qCtx.fillStyle = '#dcfce7';
-          qCtx.fillRect(0, h - 18, w, 18);
-          qCtx.strokeStyle = '#64748b';
-          qCtx.lineWidth = 3;
-          qCtx.beginPath();
-          qCtx.moveTo(cx - 56, h - 18);
-          qCtx.lineTo(cx, topY);
-          qCtx.lineTo(cx + 56, h - 18);
-          qCtx.stroke();
-
-          // Köysi ja istuin
-          qCtx.strokeStyle = '#0284c7';
-          qCtx.lineWidth = 2.2;
-          qCtx.beginPath();
-          qCtx.moveTo(cx, topY);
-          qCtx.lineTo(sx, sy);
+          qCtx.moveTo(cx - 10, swTop);
+          qCtx.lineTo(seatX - 10, seatY);
+          qCtx.moveTo(cx + 10, swTop);
+          qCtx.lineTo(seatX + 10, seatY);
           qCtx.stroke();
 
           qCtx.save();
-          qCtx.translate(sx, sy);
-          qCtx.rotate(-angSw);
-          qCtx.fillStyle = '#b45309';
-          roundedRectPath(qCtx, -14, -3, 28, 7, 3);
+          qCtx.translate(seatX, seatY);
+          qCtx.rotate(-swAng);
+          qCtx.fillStyle = '#0284c7';
+          roundedRectPath(qCtx, -18, -4, 36, 9, 4);
           qCtx.fill();
           qCtx.restore();
+
+          qCtx.font = '700 11px system-ui, sans-serif';
+          qCtx.fillStyle = '#475569';
+          qCtx.textAlign = 'left';
+          if (anim === 'swing_slow') {
+            var swCycle = t % 15;
+            var swCount = Math.floor(swCycle / 3);
+            qCtx.fillText('Heilahduksia: ' + swCount + ' / 5', 12, 22);
+            qCtx.font = '700 11px ui-monospace, monospace';
+            qCtx.fillText('Aika: ' + fmtFi(swCycle, 1) + ' s', 12, 40);
+          } else {
+            qCtx.fillText('Keinu • 1 heilahdus = 2 s', 12, 22);
+          }
         } else if (anim === 'washer') {
-          var shakeX = 3.2 * Math.sin(2 * Math.PI * 10 * t);
-          var shakeY = 1.2 * Math.cos(2 * Math.PI * 10 * t);
-          var wx = cx - 34 + shakeX;
-          var wy = 24 + shakeY;
+          var vibX = 3.2 * Math.sin(2 * Math.PI * 10 * t);
+          var vibY = 1.4 * Math.cos(2 * Math.PI * 10 * t);
+          var wx = cx - 36 + vibX;
+          var wy = 24 + vibY;
 
-          // Tärinäviivat sivuilla
-          qCtx.strokeStyle = '#38bdf8';
-          qCtx.lineWidth = 2;
-          [-1, 1].forEach(function (dir) {
-            var lx = cx + dir * 48;
-            qCtx.beginPath();
-            qCtx.arc(lx, 66, 12, dir > 0 ? -0.7 : Math.PI - 0.7, dir > 0 ? 0.7 : Math.PI + 0.7);
-            qCtx.stroke();
-          });
-
-          // Pesukoneen runko
-          qCtx.fillStyle = '#ffffff';
+          qCtx.fillStyle = '#f8fafc';
           qCtx.strokeStyle = '#334155';
-          qCtx.lineWidth = 2;
-          roundedRectPath(qCtx, wx, wy, 68, 84, 8);
+          qCtx.lineWidth = 2.2;
+          roundedRectPath(qCtx, wx, wy, 72, 86, 8);
           qCtx.fill();
           qCtx.stroke();
 
           qCtx.fillStyle = '#e2e8f0';
-          qCtx.fillRect(wx + 2, wy + 2, 64, 18);
+          qCtx.fillRect(wx + 2, wy + 2, 68, 16);
           qCtx.fillStyle = '#0284c7';
           qCtx.beginPath();
-          qCtx.arc(wx + 54, wy + 11, 4, 0, Math.PI * 2);
+          qCtx.arc(wx + 58, wy + 10, 4, 0, Math.PI * 2);
           qCtx.fill();
 
-          // Rumpu
+          var drumX = wx + 36;
+          var drumY = wy + 52;
           qCtx.fillStyle = '#e0f2fe';
-          qCtx.strokeStyle = '#64748b';
+          qCtx.strokeStyle = '#475569';
           qCtx.lineWidth = 3;
           qCtx.beginPath();
-          qCtx.arc(wx + 34, wy + 54, 21, 0, Math.PI * 2);
+          qCtx.arc(drumX, drumY, 22, 0, Math.PI * 2);
           qCtx.fill();
           qCtx.stroke();
-        } else if (anim === 'ruler') {
-          var bend = 22 * Math.sin(2 * Math.PI * 5 * t);
-          var edgeX = cx - 20;
-          var tableY = 70;
 
-          // Pöytä
+          var spin = t * 14;
+          qCtx.strokeStyle = '#0284c7';
+          qCtx.lineWidth = 2.5;
+          qCtx.beginPath();
+          qCtx.arc(drumX, drumY, 13, spin, spin + Math.PI * 0.85);
+          qCtx.stroke();
+
+          qCtx.strokeStyle = '#0284c7';
+          qCtx.lineWidth = 1.6;
+          qCtx.beginPath();
+          qCtx.moveTo(wx - 10, wy + 34);
+          qCtx.quadraticCurveTo(wx - 15, wy + 46, wx - 10, wy + 58);
+          qCtx.moveTo(wx + 82, wy + 34);
+          qCtx.quadraticCurveTo(wx + 87, wy + 46, wx + 82, wy + 58);
+          qCtx.stroke();
+
+          qCtx.font = '700 11px system-ui, sans-serif';
+          qCtx.fillStyle = '#475569';
+          qCtx.textAlign = 'left';
+          qCtx.fillText('Pesukone • 10 Hz', 12, 22);
+        } else if (anim === 'ruler' || anim === 'strip') {
+          var isStrip = (anim === 'strip');
+          var flexFreq = 5.0; // 5 Hz (T = 0,2 s)
+          var tipDefl = 24 * Math.sin(2 * Math.PI * flexFreq * t);
+          var edgeX = cx - 22;
+          var tableY = cy + 6;
+
           qCtx.fillStyle = '#cbd5e1';
           qCtx.strokeStyle = '#64748b';
-          qCtx.lineWidth = 1.5;
-          qCtx.fillRect(20, tableY, edgeX - 20, 14);
-          qCtx.strokeRect(20, tableY, edgeX - 20, 14);
-          qCtx.fillStyle = '#94a3b8';
-          qCtx.fillRect(36, tableY + 14, 12, h - tableY - 14);
+          qCtx.lineWidth = 1.6;
+          qCtx.fillRect(edgeX - 110, tableY, 110, 44);
+          qCtx.strokeRect(edgeX - 110, tableY, 110, 44);
 
-          // Taipuva muoviviivoitin
-          qCtx.strokeStyle = '#0284c7';
-          qCtx.lineWidth = 5;
+          qCtx.fillStyle = '#334155';
+          roundedRectPath(qCtx, edgeX - 38, tableY - 12, 34, 12, 3);
+          qCtx.fill();
+
+          qCtx.strokeStyle = isStrip ? '#475569' : '#0284c7';
+          qCtx.lineWidth = isStrip ? 4.5 : 6;
           qCtx.lineCap = 'round';
           qCtx.beginPath();
-          qCtx.moveTo(edgeX - 46, tableY - 2);
-          qCtx.lineTo(edgeX, tableY - 2);
-          qCtx.quadraticCurveTo(edgeX + 55, tableY - 2, edgeX + 108, tableY - 2 + bend);
+          qCtx.moveTo(edgeX - 24, tableY - 3);
+          qCtx.lineTo(edgeX, tableY - 3);
+          qCtx.quadraticCurveTo(edgeX + 58, tableY - 3, edgeX + 108, tableY - 3 + tipDefl);
           qCtx.stroke();
 
-          // Pitävä käsi / puristin pöydällä
-          qCtx.fillStyle = '#f59e0b';
-          roundedRectPath(qCtx, edgeX - 30, tableY - 14, 24, 12, 5);
+          qCtx.fillStyle = '#bae6fd';
+          qCtx.strokeStyle = '#0284c7';
+          qCtx.lineWidth = 1.3;
+          qCtx.beginPath();
+          qCtx.arc(edgeX + 108, tableY - 3 - 24, 3.2, 0, Math.PI * 2);
           qCtx.fill();
-        } else if (anim === 'buoy') {
-          var waveT = 4.0;
-          var bob = 14 * Math.sin((2 * Math.PI * t) / waveT);
-          var waterY = 78;
+          qCtx.stroke();
+          qCtx.beginPath();
+          qCtx.arc(edgeX + 108, tableY - 3 + 24, 3.2, 0, Math.PI * 2);
+          qCtx.fill();
+          qCtx.stroke();
 
-          // Järven aaltoileva pinta
-          qCtx.fillStyle = '#e0f2fe';
+          qCtx.font = '700 11px system-ui, sans-serif';
+          qCtx.fillStyle = '#475569';
+          qCtx.textAlign = 'left';
+          if (isStrip) {
+            var stCycle = t % 4;
+            var stCount = Math.floor(stCycle * 5);
+            qCtx.fillText('Teräsliuska: ' + stCount + ' / 20 värähdystä', 12, 22);
+            qCtx.font = '700 11px ui-monospace, monospace';
+            qCtx.fillText('Aika: ' + fmtFi(stCycle, 1) + ' s', 12, 40);
+          } else {
+            qCtx.fillText('Muoviviivoitin • 1 värähdys = 0,2 s', 12, 22);
+          }
+        } else if (anim === 'buoy') {
+          var waterBase = 84;
+          var wavePhase = 2 * Math.PI * 0.25 * t; // 0,25 Hz => T = 4 s
+
+          qCtx.fillStyle = 'rgba(14, 165, 233, 0.22)';
           qCtx.beginPath();
           qCtx.moveTo(0, h);
-          for (var x = 0; x <= w; x += 8) {
-            var wyB = waterY + 10 * Math.sin((x - cx) * 0.03 + (2 * Math.PI * t) / waveT);
-            qCtx.lineTo(x, wyB);
+          for (var wxp = 0; wxp <= w; wxp += 6) {
+            var wyp = waterBase + 9 * Math.sin((wxp / 45) - wavePhase);
+            qCtx.lineTo(wxp, wyp);
           }
           qCtx.lineTo(w, h);
           qCtx.closePath();
           qCtx.fill();
 
           qCtx.strokeStyle = '#0284c7';
-          qCtx.lineWidth = 2;
+          qCtx.lineWidth = 2.2;
           qCtx.beginPath();
-          for (var x2 = 0; x2 <= w; x2 += 8) {
-            var wyB2 = waterY + 10 * Math.sin((x2 - cx) * 0.03 + (2 * Math.PI * t) / waveT);
-            if (x2 === 0) qCtx.moveTo(x2, wyB2);
-            else qCtx.lineTo(x2, wyB2);
+          for (var wx2 = 0; wx2 <= w; wx2 += 6) {
+            var wy2 = waterBase + 9 * Math.sin((wx2 / 45) - wavePhase);
+            if (wx2 === 0) qCtx.moveTo(wx2, wy2);
+            else qCtx.lineTo(wx2, wy2);
           }
           qCtx.stroke();
 
-          // Laituri / ponttoni veden pinnalla
-          var deckY = waterY + bob - 14;
-          qCtx.fillStyle = '#b45309';
+          var dockY = waterBase + 9 * Math.sin((cx / 45) - wavePhase) - 10;
+          qCtx.fillStyle = '#92400e';
           qCtx.strokeStyle = '#78350f';
-          qCtx.lineWidth = 1.5;
-          roundedRectPath(qCtx, cx - 44, deckY, 88, 12, 3);
+          roundedRectPath(qCtx, cx - 44, dockY, 88, 14, 4);
           qCtx.fill();
           qCtx.stroke();
-          qCtx.fillStyle = '#64748b';
-          roundedRectPath(qCtx, cx - 34, deckY + 12, 16, 10, 3);
-          qCtx.fill();
-          roundedRectPath(qCtx, cx + 18, deckY + 12, 16, 10, 3);
-          qCtx.fill();
+
+          qCtx.font = '700 11px system-ui, sans-serif';
+          qCtx.fillStyle = '#475569';
+          qCtx.textAlign = 'left';
+          qCtx.fillText('Laineet keinuttavat • 0,25 Hz', 12, 22);
         } else if (anim === 'speaker') {
-          var coneShift = 4 * Math.sin(2 * Math.PI * 16 * t);
-          var sxS = cx - 48;
+          var pulse = 4.5 * Math.sin(2 * Math.PI * 14 * t);
+          var sx0 = cx - 72;
 
-          // Kaiutinkotelo
-          qCtx.fillStyle = '#334155';
-          roundedRectPath(qCtx, sxS - 36, 26, 40, 80, 6);
+          qCtx.fillStyle = '#1e293b';
+          roundedRectPath(qCtx, sx0, 26, 56, 80, 8);
           qCtx.fill();
 
-          // Värähtelevä kartio
-          qCtx.fillStyle = '#64748b';
-          qCtx.beginPath();
-          qCtx.moveTo(sxS + 4, 46);
-          qCtx.lineTo(sxS + 26 + coneShift, 28);
-          qCtx.lineTo(sxS + 26 + coneShift, 104);
-          qCtx.lineTo(sxS + 4, 86);
-          qCtx.closePath();
-          qCtx.fill();
-
-          // Ääniaaltokaaret
           qCtx.strokeStyle = '#0284c7';
-          qCtx.lineWidth = 2;
-          for (var r = 0; r < 4; r++) {
-            var prog = ((t * 1.4 + r * 0.25) % 1);
-            qCtx.globalAlpha = 1 - prog;
+          qCtx.lineWidth = 4;
+          qCtx.beginPath();
+          qCtx.moveTo(sx0 + 56, 36);
+          qCtx.quadraticCurveTo(sx0 + 66 + pulse, 66, sx0 + 56, 96);
+          qCtx.stroke();
+
+          for (var rIdx = 0; rIdx < 3; rIdx++) {
+            var rDist = ((t * 70 + rIdx * 32) % 96) + 16;
+            var alpha = Math.max(0, 1 - rDist / 112);
+            qCtx.strokeStyle = 'rgba(2, 132, 199, ' + alpha.toFixed(2) + ')';
+            qCtx.lineWidth = 2.2;
             qCtx.beginPath();
-            qCtx.arc(sxS + 26, 66, 18 + prog * 95, -0.65, 0.65);
+            qCtx.arc(sx0 + 62, 66, rDist, -0.55, 0.55);
             qCtx.stroke();
           }
-          qCtx.globalAlpha = 1;
-        } else if (anim === 'bird') {
-          // Taivas ja lipuvat pilvet
-          qCtx.fillStyle = '#f0f9ff';
-          qCtx.fillRect(0, 0, w, h);
 
-          qCtx.fillStyle = '#ffffff';
-          var cloudX = w - ((t * 38) % (w + 120)) + 40;
+          qCtx.font = '700 11px system-ui, sans-serif';
+          qCtx.fillStyle = '#475569';
+          qCtx.textAlign = 'left';
+          qCtx.fillText('Bassokaiutin • 100 Hz', 12, 22);
+        } else if (anim === 'bird') {
+          var flap = Math.sin(2 * Math.PI * 2 * t);
+          var bodyY = cy + 6 - flap * 7;
+
+          qCtx.fillStyle = '#e0f2fe';
+          var cloudX = ((w - (t * 28) % (w + 90)) + 20);
           qCtx.beginPath();
-          qCtx.arc(cloudX, 34, 16, 0, Math.PI * 2);
-          qCtx.arc(cloudX + 18, 30, 20, 0, Math.PI * 2);
-          qCtx.arc(cloudX + 36, 35, 14, 0, Math.PI * 2);
+          qCtx.arc(cloudX, 34, 14, 0, Math.PI * 2);
+          qCtx.arc(cloudX + 16, 32, 18, 0, Math.PI * 2);
+          qCtx.arc(cloudX + 32, 35, 13, 0, Math.PI * 2);
           qCtx.fill();
 
-          // Merikotka: siivet lyövät ylös ja alas tasan taajuudella 2 Hz (T = 0,5 s)
-          var flap = Math.sin(2 * Math.PI * 2 * t);
-          var bodyY = 68 - flap * 6;
-          var wingTipY = bodyY - flap * 38;
-
-          // Taka- ja etusiipi
-          qCtx.strokeStyle = '#78350f';
-          qCtx.lineWidth = 5;
+          var wingTipY = bodyY - flap * 34;
+          qCtx.strokeStyle = '#5c260a';
+          qCtx.lineWidth = 6;
           qCtx.lineCap = 'round';
           qCtx.beginPath();
-          qCtx.moveTo(cx - 6, bodyY - 2);
-          qCtx.quadraticCurveTo(cx - 32, bodyY - flap * 28, cx - 64, wingTipY);
+          qCtx.moveTo(cx - 6, bodyY);
+          qCtx.quadraticCurveTo(cx - 38, bodyY - flap * 20, cx - 72, wingTipY);
+          qCtx.moveTo(cx + 6, bodyY);
+          qCtx.quadraticCurveTo(cx + 38, bodyY - flap * 20, cx + 72, wingTipY);
           qCtx.stroke();
 
-          qCtx.strokeStyle = '#451a03';
-          qCtx.lineWidth = 6;
-          qCtx.beginPath();
-          qCtx.moveTo(cx + 4, bodyY - 2);
-          qCtx.quadraticCurveTo(cx + 30, bodyY - flap * 28, cx + 62, wingTipY);
-          qCtx.stroke();
-
-          // Vartalo, valkoinen pyrstö ja keltainen nokka
           qCtx.fillStyle = '#78350f';
           qCtx.beginPath();
-          qCtx.ellipse(cx, bodyY, 22, 8, 0, 0, Math.PI * 2);
-          qCtx.fill();
-
-          // Merikotkan vaalea pyrstö
-          qCtx.fillStyle = '#e2e8f0';
-          qCtx.beginPath();
-          qCtx.moveTo(cx - 18, bodyY - 3);
-          qCtx.lineTo(cx - 34, bodyY - 8);
-          qCtx.lineTo(cx - 34, bodyY + 8);
-          qCtx.lineTo(cx - 18, bodyY + 3);
-          qCtx.closePath();
-          qCtx.fill();
-
-          // Pää ja nokka
-          qCtx.fillStyle = '#92400e';
-          qCtx.beginPath();
-          qCtx.arc(cx + 22, bodyY - 2, 7, 0, Math.PI * 2);
+          qCtx.ellipse(cx, bodyY + 2, 16, 7, 0, 0, Math.PI * 2);
           qCtx.fill();
 
           qCtx.fillStyle = '#f59e0b';
           qCtx.beginPath();
-          qCtx.moveTo(cx + 28, bodyY - 4);
-          qCtx.lineTo(cx + 36, bodyY);
-          qCtx.lineTo(cx + 27, bodyY + 3);
+          qCtx.moveTo(cx + 15, bodyY + 1);
+          qCtx.lineTo(cx + 24, bodyY + 3);
+          qCtx.lineTo(cx + 15, bodyY + 5);
           qCtx.closePath();
           qCtx.fill();
-        } else if (anim === 'strip') {
-          var tipX = 28 * Math.sin(2 * Math.PI * 5 * t);
-          var baseY = h - 22;
 
-          // Jalusta
-          qCtx.fillStyle = '#334155';
-          roundedRectPath(qCtx, cx - 34, baseY, 68, 14, 4);
-          qCtx.fill();
-
-          // Haaleat ääriasennot
-          qCtx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-          qCtx.lineWidth = 3;
-          [-28, 28].forEach(function (dx) {
-            qCtx.beginPath();
-            qCtx.moveTo(cx, baseY);
-            qCtx.quadraticCurveTo(cx, baseY - 44, cx + dx, 22);
-            qCtx.stroke();
-          });
-
-          // Värähtelevä teräsliuska (5 Hz)
-          qCtx.strokeStyle = '#0284c7';
-          qCtx.lineWidth = 4.5;
-          qCtx.lineCap = 'round';
-          qCtx.beginPath();
-          qCtx.moveTo(cx, baseY);
-          qCtx.quadraticCurveTo(cx, baseY - 44, cx + tipX, 22);
-          qCtx.stroke();
+          qCtx.font = '700 11px system-ui, sans-serif';
+          qCtx.fillStyle = '#475569';
+          qCtx.textAlign = 'left';
+          qCtx.fillText('Merikotkan siiveniskut • 2 Hz', 12, 22);
         }
 
         qCtx.restore();
       }
 
-      function bindQuizEvents() {
-        document.getElementById('btn-quiz-prev').addEventListener('click', function () {
-          if (state.quizIndex > 0) {
-            state.quizIndex--;
-            renderQuizPanel();
-          }
-        });
-        document.getElementById('btn-quiz-next').addEventListener('click', function () {
-          if (state.quizIndex < QUIZ_QUESTIONS.length - 1) {
-            state.quizIndex++;
-            renderQuizPanel();
-          }
-        });
-        document.getElementById('btn-quiz-reset').addEventListener('click', resetCurrentQuiz);
-      }
-
       /* ===================================================================
-         9. VASTAUKSEN TARKISTUS JA ÄLYKÄS PALAUTE (TASO 1 JA TASO 2)
-         =================================================================== */
-      /** Suhteellinen hyväksymisraja (±4 %): esim. 0,25 s -> 0,24–0,26 s (0,23 s hylätään) */
-      function isAnswerCloseEnough(userVal, exactVal) {
-        var relErr = Math.abs(userVal - exactVal) / Math.max(exactVal, 1e-6);
-        return relErr <= 0.0401;
-      }
-
-      /** Tarkistaa, vastaako syötetty arvo käytännössä täsmälleen teoreettista arvoa */
-      function isAnswerExact(userVal, exactVal) {
-        var relErr = Math.abs(userVal - exactVal) / Math.max(exactVal, 1e-6);
-        return relErr <= 0.005;
-      }
-
-      function fmtUserVal(rawStr, num) {
-        var cleaned = rawStr.trim().replace(/\s+/g, '').replace('.', ',');
-        var parts = cleaned.split(',');
-        var dec = parts.length > 1 ? Math.min(Math.max(parts[1].length, 2), 4) : 2;
-        return fmtFi(num, dec);
-      }
-
-      function setFieldValidation(inputId, statusId, status, text) {
-        var inp = document.getElementById(inputId);
-        var badge = document.getElementById(statusId);
-        if (inp) {
-          inp.classList.remove('input-correct', 'input-wrong');
-          if (status === 'correct') inp.classList.add('input-correct');
-          if (status === 'wrong') inp.classList.add('input-wrong');
-        }
-        if (badge) {
-          badge.classList.remove('hidden', 'field-status-correct', 'field-status-wrong');
-          if (status === 'correct') {
-            badge.classList.add('field-status-correct');
-            badge.textContent = text || '✓ Oikein';
-          } else if (status === 'wrong') {
-            badge.classList.add('field-status-wrong');
-            badge.textContent = text || '✗ Väärin';
-          } else {
-            badge.classList.add('hidden');
-            badge.textContent = '';
-          }
-        }
-      }
-
-      function clearInputValidationStates() {
-        setFieldValidation('input-time', 'status-time-input', null, '');
-        setFieldValidation('input-freq', 'status-freq-input', null, '');
-      }
-
-      function triggerFeedbackPop(fb) {
-        fb.classList.remove('feedback-pop');
-        void fb.offsetWidth;
-        fb.classList.add('feedback-pop');
-      }
-
-      function evaluateAnswerSubmit(sys, rawT, rawF, fb, requireFreq) {
-        var hasT = rawT.trim().length > 0;
-        var hasF = rawF.trim().length > 0;
-        var checkFreq = requireFreq || hasF;
-        var userT = hasT ? parseFiNumber(rawT) : NaN;
-        var userF = hasF ? parseFiNumber(rawF) : NaN;
-        var validT = hasT && Number.isFinite(userT) && userT > 0;
-        var validF = hasF && Number.isFinite(userF) && userF > 0;
-
-        var timeWord = sys.type === 'pendulum' ? 'heilahdusaika' : 'värähdysaika';
-
-        var tOk = validT && isAnswerCloseEnough(userT, sys.exactT);
-        var fOk = false;
-        if (checkFreq && validF) {
-          var fNearExact = isAnswerCloseEnough(userF, sys.exactF);
-          var fMatchesAcceptedT = tOk && (Math.abs(userF - (1 / userT)) / Math.max(1 / userT, 1e-6) <= 0.015);
-          fOk = fNearExact || fMatchesAcceptedT;
-        }
-
-        // Korostetaan arvioidut syöttökentät: oikea vihreäksi, väärä tai puuttuva punaiseksi
-        setFieldValidation(
-          'input-time',
-          'status-time-input',
-          tOk ? 'correct' : 'wrong',
-          tOk ? '✓ Oikein' : (!hasT ? '✗ Puuttuu' : (!validT ? '✗ Virheellinen' : '✗ Väärin'))
-        );
-
-        if (checkFreq) {
-          setFieldValidation(
-            'input-freq',
-            'status-freq-input',
-            fOk ? 'correct' : 'wrong',
-            fOk ? '✓ Oikein' : (!hasF ? '✗ Puuttuu' : (!validF ? '✗ Virheellinen' : '✗ Väärin'))
-          );
-        } else {
-          setFieldValidation('input-freq', 'status-freq-input', null, '');
-        }
-
-        var tDisplay = validT ? fmtUserVal(rawT, userT) : '';
-        var fDisplay = validF ? fmtUserVal(rawF, userF) : '';
-
-        var tChipText = validT
-          ? ('T = ' + tDisplay + ' s ' + (tOk ? '✓' : '✗'))
-          : (!hasT ? 'T puuttuu ✗' : 'T virheellinen ✗');
-
-        var chipsHtml =
-          '<div class="l2-result-row mono-nums">' +
-            '<span class="l2-result-chip ' + (tOk ? 'ok' : 'bad') + '">' + tChipText + '</span>';
-
-        if (checkFreq) {
-          var fChipText = validF
-            ? ('f = ' + fDisplay + ' Hz ' + (fOk ? '✓' : '✗'))
-            : (!hasF ? 'f puuttuu ✗' : 'f virheellinen ✗');
-          chipsHtml += '<span class="l2-result-chip ' + (fOk ? 'ok' : 'bad') + '">' + fChipText + '</span>';
-        }
-        chipsHtml += '</div>';
-
-        var hints = [];
-
-        if (!tOk) {
-          if (!hasT) {
-            hints.push('Syötä mitattu ' + timeWord + ' T sekunteina.');
-          } else if (!validT) {
-            hints.push('Syötä positiivinen lukuarvo ' + timeWord + 'lle (esim. <span class="mono-nums">2,00</span>).');
-          } else if (isAnswerCloseEnough(userT, sys.exactT / 2)) {
-            hints.push('Syöttämäsi ' + timeWord + ' (<span class="mono-nums">' + tDisplay + ' s</span>) vastaa vain <strong>puolikasta</strong> värähdystä (ääriasennosta toiseen). Yksi kokonainen värähdys palaa lähtöasemaan.');
-          } else if (isAnswerCloseEnough(userT, sys.exactT * 2)) {
-            hints.push('Syöttämäsi ' + timeWord + ' (<span class="mono-nums">' + tDisplay + ' s</span>) on noin kaksinkertainen – mittasitko <strong>kaksi</strong> kokonaista värähdystä?');
-          } else if (isAnswerCloseEnough(userT, sys.exactF) && Math.abs(sys.exactT - sys.exactF) > 0.15) {
-            hints.push('Syöttämäsi T-arvo (<span class="mono-nums">' + tDisplay + '</span>) vastaa taajuutta – tarkista, etteivät T ja f menneet sekaisin.');
-          } else if (userT < sys.exactT) {
-            hints.push('Syöttämäsi ' + timeWord + ' (<span class="mono-nums">' + tDisplay + ' s</span>) on liian pieni. Kokeile hidastaa aikaa (esim. 0,25× tai 0,1×) ja mitata useampi kokonainen värähdys.');
-          } else {
-            hints.push('Syöttämäsi ' + timeWord + ' (<span class="mono-nums">' + tDisplay + ' s</span>) on liian suuri. Kokeile hidastaa aikaa (esim. 0,25× tai 0,1×) ja mitata useampi kokonainen värähdys.');
-          }
-        }
-
-        if (checkFreq && !fOk) {
-          if (!hasF) {
-            hints.push('Laske taajuus kaavalla <span class="mono-nums">f = 1 / T</span> ja syötä se hertseinä (Hz).');
-          } else if (!validF) {
-            hints.push('Syötä taajuudelle positiivinen lukuarvo (esim. <span class="mono-nums">0,50</span>).');
-          } else if (isAnswerCloseEnough(userF, sys.exactT) && Math.abs(sys.exactT - sys.exactF) > 0.15) {
-            hints.push('Taajuuskentässä (<span class="mono-nums">' + fDisplay + '</span>) on värähdysajan arvo. Muista käänteisluku: <span class="mono-nums">f = 1 / T</span>.');
-          } else if (tOk) {
-            hints.push('Aika T on oikein, mutta syöttämäsi taajuus (<span class="mono-nums">' + fDisplay + ' Hz</span>) on väärin. Laske <span class="mono-nums">f = 1 / ' + tDisplay + ' s</span>.');
-          } else if (userF < sys.exactF) {
-            hints.push('Syöttämäsi taajuus (<span class="mono-nums">' + fDisplay + ' Hz</span>) on liian pieni. Tarkista ensin T ja laske <span class="mono-nums">f = 1 / T</span>.');
-          } else {
-            hints.push('Syöttämäsi taajuus (<span class="mono-nums">' + fDisplay + ' Hz</span>) on liian suuri. Tarkista ensin T ja laske <span class="mono-nums">f = 1 / T</span>.');
-          }
-        }
-
-        var allOk = tOk && (!checkFreq || fOk);
-        var statsHtml =
-          '<div class="feedback-stats mono-nums">' +
-            '<div>Teoreettinen T: <strong>' + fmtFi(sys.exactT, 2) + ' s</strong></div>' +
-            '<div>Teoreettinen f: <strong>' + fmtFi(sys.exactF, 2) + ' Hz</strong></div>' +
-          '</div>';
-
-        if (allOk) {
-          fb.className = 'feedback feedback-success';
-          if (checkFreq) {
-            var bothExact = isAnswerExact(userT, sys.exactT) && isAnswerExact(userF, sys.exactF);
-            fb.innerHTML =
-              chipsHtml +
-              (bothExact
-                ? '<strong>✓ Tarkasti oikein!</strong> Sekä ' + timeWord + ' T että taajuus f vastaavat tarkasti teoreettisia arvoja.'
-                : '<strong>✓ Hyväksytty!</strong> Molemmat tulokset ovat hyväksyttävän mittaustarkkuuden rajoissa (±4 %). Vertaa alla teoreettisiin arvoihin.') +
-              statsHtml;
-          } else {
-            var tExact = isAnswerExact(userT, sys.exactT);
-            fb.innerHTML =
-              chipsHtml +
-              (tExact
-                ? '<strong>✓ Tarkasti oikein!</strong> Mittasit ' + timeWord + 'n T täsmällisesti. Halutessasi voit laskea myös taajuuden kaavalla <span class="mono-nums">f = 1 / T</span>.'
-                : '<strong>✓ Hyväksytty!</strong> Mittasit ' + timeWord + 'n T hyväksyttävän mittaustarkkuuden rajoissa (±4 %). Halutessasi voit laskea myös taajuuden kaavalla <span class="mono-nums">f = 1 / T</span>.') +
-              statsHtml;
-          }
-
-          if (requireFreq && sys.challenge) {
-            sys.challenge.measuredT = userT;
-            sys.challenge.measuredF = userF;
-            sys.challenge.solved = true;
-            renderChallengeTable();
-            updateBadges();
-          }
-        } else if (checkFreq && (tOk || fOk)) {
-          fb.className = 'feedback feedback-warning';
-          fb.innerHTML = chipsHtml + '<strong>Toinen tuloksista on oikein, toinen väärin.</strong> ' + hints.join(' ');
-        } else {
-          fb.className = 'feedback feedback-error';
-          fb.innerHTML =
-            chipsHtml +
-            '<strong>' + (checkFreq ? 'Vastaukset eivät ole vielä oikein.' : 'Vastaus ei ole vielä oikein.') + '</strong> ' +
-            hints.join(' ');
-        }
-
-        fb.classList.remove('hidden');
-        triggerFeedbackPop(fb);
-      }
-
-      function handleAnswerSubmit(e) {
-        e.preventDefault();
-        var sys = getActiveSystem();
-        var rawT = document.getElementById('input-time').value;
-        var rawF = document.getElementById('input-freq').value;
-        var fb = document.getElementById('feedback-area');
-
-        evaluateAnswerSubmit(sys, rawT, rawF, fb, true);
-      }
-
-      /* ===================================================================
-         10. NELILASKIN
+         11. NELILASKIN
          =================================================================== */
       var calcState = {
         current: '0',
-        previous: null,
-        operator: null,
-        resetOnNextDigit: false,
-        hasError: false
+        prev: null,
+        op: null,
+        overwrite: false,
+        expr: ''
       };
 
-      function formatCalcNumber(num) {
+      function fmtCalcNumber(num) {
         if (!Number.isFinite(num)) return 'Virhe';
-        var rounded = Math.round(num * 1e10) / 1e10;
-        var str = String(rounded);
-        if (str.length > 14) {
-          str = rounded.toPrecision(9);
-        }
-        return str.replace('.', ',');
+        var rounded = Math.round(num * 1e8) / 1e8;
+        return String(rounded).replace('.', ',');
       }
 
       function opSymbol(op) {
@@ -4440,25 +4718,13 @@
       }
 
       function renderCalculator() {
-        var exprEl = document.getElementById('calc-expr');
         var valEl = document.getElementById('calc-val');
-        if (!valEl) return;
-
-        if (calcState.hasError) {
-          if (exprEl) exprEl.textContent = '';
-          valEl.textContent = 'Virhe';
-          return;
-        }
-
-        if (exprEl) {
-          exprEl.textContent = (calcState.previous !== null && calcState.operator)
-            ? (formatCalcNumber(calcState.previous) + ' ' + opSymbol(calcState.operator))
-            : '';
-        }
-        valEl.textContent = calcState.current.replace('.', ',');
+        var exprEl = document.getElementById('calc-expr');
+        if (valEl) valEl.textContent = calcState.current;
+        if (exprEl) exprEl.textContent = calcState.expr;
       }
 
-      function calcCompute(a, b, op) {
+      function calcApply(a, b, op) {
         if (op === '+') return a + b;
         if (op === '-') return a - b;
         if (op === '*') return a * b;
@@ -4478,28 +4744,12 @@
           var op = btn.getAttribute('data-calc-op');
           var action = btn.getAttribute('data-calc-action');
 
-          if (action === 'clear') {
-            calcState.current = '0';
-            calcState.previous = null;
-            calcState.operator = null;
-            calcState.resetOnNextDigit = false;
-            calcState.hasError = false;
-            renderCalculator();
-            return;
-          }
-
-          if (calcState.hasError) {
-            calcState.current = '0';
-            calcState.previous = null;
-            calcState.operator = null;
-            calcState.resetOnNextDigit = false;
-            calcState.hasError = false;
-          }
-
           if (digit !== null) {
-            if (calcState.resetOnNextDigit || calcState.current === '0') {
+            if (calcState.current === 'Virhe' || calcState.overwrite) {
               calcState.current = digit;
-              calcState.resetOnNextDigit = false;
+              calcState.overwrite = false;
+            } else if (calcState.current === '0') {
+              calcState.current = digit;
             } else if (calcState.current.length < 14) {
               calcState.current += digit;
             }
@@ -4508,84 +4758,124 @@
           }
 
           if (action === 'decimal') {
-            if (calcState.resetOnNextDigit) {
-              calcState.current = '0.';
-              calcState.resetOnNextDigit = false;
-            } else if (calcState.current.indexOf('.') === -1) {
-              calcState.current += '.';
+            if (calcState.current === 'Virhe' || calcState.overwrite) {
+              calcState.current = '0,';
+              calcState.overwrite = false;
+            } else if (calcState.current.indexOf(',') === -1) {
+              calcState.current += ',';
             }
             renderCalculator();
             return;
           }
 
+          if (action === 'clear') {
+            calcState.current = '0';
+            calcState.prev = null;
+            calcState.op = null;
+            calcState.overwrite = false;
+            calcState.expr = '';
+            renderCalculator();
+            return;
+          }
+
           if (action === 'backspace') {
-            if (calcState.resetOnNextDigit) {
+            if (calcState.current === 'Virhe' || calcState.overwrite) {
               calcState.current = '0';
-              calcState.resetOnNextDigit = false;
+              calcState.overwrite = false;
             } else if (calcState.current.length <= 1) {
               calcState.current = '0';
             } else {
               calcState.current = calcState.current.slice(0, -1);
-              if (calcState.current === '-') calcState.current = '0';
             }
             renderCalculator();
             return;
           }
 
           if (op !== null) {
-            var curVal = parseFloat(calcState.current);
-            if (calcState.previous !== null && calcState.operator && !calcState.resetOnNextDigit) {
-              var intermediate = calcCompute(calcState.previous, curVal, calcState.operator);
-              if (!Number.isFinite(intermediate)) {
-                calcState.hasError = true;
+            var curVal = parseFiNumber(calcState.current);
+            if (!Number.isFinite(curVal)) {
+              calcState.current = '0';
+              curVal = 0;
+            }
+            if (calcState.prev !== null && calcState.op && !calcState.overwrite) {
+              var res = calcApply(calcState.prev, curVal, calcState.op);
+              if (!Number.isFinite(res)) {
+                calcState.current = 'Virhe';
+                calcState.prev = null;
+                calcState.op = null;
+                calcState.expr = 'Nollalla ei voi jakaa';
+                calcState.overwrite = true;
                 renderCalculator();
                 return;
               }
-              calcState.previous = intermediate;
-              calcState.current = String(Math.round(intermediate * 1e10) / 1e10);
+              calcState.prev = res;
+              calcState.current = fmtCalcNumber(res);
             } else {
-              calcState.previous = curVal;
+              calcState.prev = curVal;
             }
-            calcState.operator = op;
-            calcState.resetOnNextDigit = true;
+            calcState.op = op;
+            calcState.overwrite = true;
+            calcState.expr = fmtCalcNumber(calcState.prev) + ' ' + opSymbol(op);
             renderCalculator();
             return;
           }
 
           if (action === 'equals') {
-            if (calcState.previous !== null && calcState.operator) {
-              var bVal = parseFloat(calcState.current);
-              var res = calcCompute(calcState.previous, bVal, calcState.operator);
-              if (!Number.isFinite(res)) {
-                calcState.hasError = true;
-              } else {
-                calcState.current = String(Math.round(res * 1e10) / 1e10);
-                calcState.previous = null;
-                calcState.operator = null;
-                calcState.resetOnNextDigit = true;
-              }
-              renderCalculator();
+            if (calcState.prev === null || !calcState.op) return;
+            var rightVal = parseFiNumber(calcState.current);
+            if (!Number.isFinite(rightVal)) return;
+            var eqRes = calcApply(calcState.prev, rightVal, calcState.op);
+            if (!Number.isFinite(eqRes)) {
+              calcState.current = 'Virhe';
+              calcState.expr = 'Nollalla ei voi jakaa';
+            } else {
+              calcState.expr = fmtCalcNumber(calcState.prev) + ' ' + opSymbol(calcState.op) + ' ' + fmtCalcNumber(rightVal) + ' =';
+              calcState.current = fmtCalcNumber(eqRes);
             }
+            calcState.prev = null;
+            calcState.op = null;
+            calcState.overwrite = true;
+            renderCalculator();
           }
         });
       }
 
       /* ===================================================================
-         11. TAPAHTUMANKÄSITTELIJÄT
+         12. TAPAHTUMANKÄSITTELIJÄT JA ANIMAATIOSILMUKKA
          =================================================================== */
       function bindEvents() {
-        // Tasovälilehdet
+        // Tasovalitsimet
         document.getElementById('tab-level-1').addEventListener('click', function () { selectLevel(1); });
         document.getElementById('tab-level-2').addEventListener('click', function () { selectLevel(2); });
         document.getElementById('tab-level-3').addEventListener('click', function () { selectLevel(3); });
         document.getElementById('tab-level-4').addEventListener('click', function () { selectLevel(4); });
-        // Järjestelmän valinta (sekä kankaan yläpuolelta että oikean palstan kortista)
-        document.getElementById('btn-type-pendulum').addEventListener('click', function () { setFreeType('pendulum', false); });
-        document.getElementById('btn-type-spring').addEventListener('click', function () { setFreeType('spring', false); });
-        document.getElementById('btn-top-pendulum').addEventListener('click', function () { setFreeType('pendulum', false); });
-        document.getElementById('btn-top-spring').addEventListener('click', function () { setFreeType('spring', false); });
 
-        // Heilurin liukusäätimet (jokainen muutos pysäyttää ja siirtää ääriasentoon)
+        // Värähtelijän valinta (kankaan yläpalkki)
+        document.getElementById('btn-top-pendulum').addEventListener('click', function () { setFreeType('pendulum'); });
+        document.getElementById('btn-top-spring').addEventListener('click', function () { setFreeType('spring'); });
+
+        // Liikkeen käynnistys/pysäytys ja palautus ääriasentoon
+        document.getElementById('btn-motion-toggle').addEventListener('click', toggleMotion);
+        document.getElementById('canvas-start-pill').addEventListener('click', toggleMotion);
+        document.getElementById('btn-reset-extreme').addEventListener('click', pauseAndResetToExtreme);
+
+        // Hidastusnapit
+        document.querySelectorAll('.btn-speed').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var s = parseFloat(btn.getAttribute('data-scale'));
+            if (Number.isFinite(s) && s > 0) setTimeScale(s);
+          });
+        });
+
+        // Sekuntikello ja lokin tyhjennys
+        document.getElementById('btn-sw-toggle').addEventListener('click', toggleStopwatch);
+        document.getElementById('btn-sw-reset').addEventListener('click', resetStopwatch);
+        document.getElementById('btn-clear-log').addEventListener('click', function () {
+          state.logs = [];
+          renderMeasurementLog();
+        });
+
+        // Heilurin säätimet (jokainen muutos pysäyttää ääriasentoon)
         document.getElementById('slider-p-length').addEventListener('input', function (e) {
           state.pendulum.L = parseFloat(e.target.value);
           updateSliderLabels();
@@ -4606,7 +4896,7 @@
           pauseAndResetToExtreme();
         });
 
-        // Jousipunnuksen liukusäätimet (jokainen muutos pysäyttää ja siirtää ääriasentoon)
+        // Jousivärähtelijän säätimet (jokainen muutos pysäyttää ääriasentoon)
         document.getElementById('slider-s-k').addEventListener('input', function (e) {
           state.spring.k = parseInt(e.target.value, 10);
           updateSliderLabels();
@@ -4626,105 +4916,93 @@
           pauseAndResetToExtreme();
         });
 
-        // Ajan hallinta ja sekuntikello
-        document.getElementById('btn-motion-toggle').addEventListener('click', toggleMotion);
-        document.getElementById('canvas-start-pill').addEventListener('click', function () {
-          if (!state.isOscillating) toggleMotion();
-        });
-        document.getElementById('btn-reset-extreme').addEventListener('click', pauseAndResetToExtreme);
-
-        document.querySelectorAll('.btn-speed').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            setTimeScale(parseFloat(btn.getAttribute('data-scale')) || 1);
-          });
-        });
-
-        document.getElementById('btn-sw-toggle').addEventListener('click', toggleStopwatch);
-        document.getElementById('btn-sw-reset').addEventListener('click', resetStopwatch);
-
-        document.getElementById('btn-clear-log').addEventListener('click', function () {
-          state.logs = [];
-          renderMeasurementLog();
-        });
-
-        // Taajuusvihje ja vastauslomake
-        document.getElementById('btn-freq-hint').addEventListener('click', function () {
-          var box = document.getElementById('freq-hint-box');
-          var isHidden = box.classList.toggle('hidden');
-          document.getElementById('btn-freq-hint').textContent = isHidden ? 'Näytä vihje taajuudesta' : 'Piilota vihje';
-        });
-
+        // Vastauslomake ja taajuusvihje
         document.getElementById('answer-form').addEventListener('submit', handleAnswerSubmit);
-
-        // Tyhjennetään kenttäkohtainen värikorostus, kun käyttäjä alkaa muokata uutta vastausta (Taso 1 ja Taso 2)
         document.getElementById('input-time').addEventListener('input', function () {
-          if (state.level === 1 || state.level === 2) {
-            setFieldValidation('input-time', 'status-time-input', null, '');
-          }
+          setFieldValidation('input-time', 'status-time-input', null, '');
         });
         document.getElementById('input-freq').addEventListener('input', function () {
-          if (state.level === 1 || state.level === 2) {
-            setFieldValidation('input-freq', 'status-freq-input', null, '');
-          }
+          setFieldValidation('input-freq', 'status-freq-input', null, '');
         });
 
-        // Nelilaskin ja Taso 4
-        bindCalculatorEvents();
-        bindQuizEvents();
+        var freqHintBtn = document.getElementById('btn-freq-hint');
+        var freqHintBox = document.getElementById('freq-hint-box');
+        if (freqHintBtn && freqHintBox) {
+          freqHintBtn.addEventListener('click', function () {
+            var isHidden = freqHintBox.classList.toggle('hidden');
+            freqHintBtn.textContent = isHidden ? 'Näytä vihje taajuudesta' : 'Piilota vihje';
+          });
+        }
 
-        // Tason 3 navigointi
+        // Tason 3 tutkimuskysymysten vinkkilaatikko, navigointi ja nollaus
+        document.getElementById('btn-rq-hint').addEventListener('click', toggleResearchHint);
         document.getElementById('btn-rq-prev').addEventListener('click', function () {
-          if (state.researchIndex > 0) {
-            selectResearchQuestion(state.researchIndex - 1);
-          }
+          selectResearchQuestion(state.researchIndex - 1);
         });
         document.getElementById('btn-rq-next').addEventListener('click', function () {
-          if (state.researchIndex < RESEARCH_QUESTIONS.length - 1) {
-            selectResearchQuestion(state.researchIndex + 1);
+          selectResearchQuestion(state.researchIndex + 1);
+        });
+        document.getElementById('btn-rq-reset').addEventListener('click', resetResearchQuestions);
+
+        // Tason 4 monivalintakokeen navigointi ja nollaus
+        document.getElementById('btn-quiz-prev').addEventListener('click', function () {
+          if (state.quizIndex > 0) {
+            state.quizIndex--;
+            state.quizAnimTime = 0;
+            renderQuizPanel();
           }
         });
-
-        // Välilyönti käynnistää/pysäyttää sekuntikellon (kun ei kirjoiteta syöttökenttään)
-        window.addEventListener('keydown', function (e) {
-          var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-          if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-          if (e.code === 'Space' && state.level !== 4) {
-            e.preventDefault();
-            toggleStopwatch();
+        document.getElementById('btn-quiz-next').addEventListener('click', function () {
+          if (state.quizIndex < QUIZ_QUESTIONS.length - 1) {
+            state.quizIndex++;
+            state.quizAnimTime = 0;
+            renderQuizPanel();
           }
         });
+        document.getElementById('btn-quiz-reset').addEventListener('click', function () {
+          state.quizAnswers = new Array(QUIZ_QUESTIONS.length).fill(null);
+          state.quizIndex = 0;
+          state.quizAnimTime = 0;
+          renderQuizPanel();
+          updateBadges();
+        });
 
-        // Responsiivinen kankaan sovitus
+        // Nelilaskin
+        bindCalculatorEvents();
+
+        // Kankaan koon sovitus
         window.addEventListener('resize', function () {
-          resizeCanvas();
-          drawScene();
+          if (state.level === 4) {
+            drawQuizAnimation(state.quizAnimTime);
+          } else {
+            resizeCanvas();
+            drawScene();
+          }
         });
 
-        if (typeof ResizeObserver !== 'undefined') {
-          var wrapper = document.getElementById('canvas-wrapper');
-          if (wrapper) {
-            var ro = new ResizeObserver(function () {
+        var wrapper = document.getElementById('canvas-wrapper');
+        if (typeof ResizeObserver !== 'undefined' && wrapper) {
+          var ro = new ResizeObserver(function () {
+            if (state.level !== 4) {
               resizeCanvas();
               drawScene();
-            });
-            ro.observe(wrapper);
-          }
+            }
+          });
+          ro.observe(wrapper);
         }
       }
 
-      /* ===================================================================
-         12. ANIMAATIOSILMUKKA JA KÄYNNISTYS
-         =================================================================== */
       function animate(timestamp) {
         try {
-          var now = (typeof timestamp === 'number') ? timestamp : performance.now();
-          if (lastFrameTime === null) {
-            lastFrameTime = now;
-          }
-          var realDt = Math.max(0, Math.min((now - lastFrameTime) / 1000, 0.05));
+          var now = typeof timestamp === 'number' ? timestamp : performance.now();
+          if (lastFrameTime === null) lastFrameTime = now;
+          var realDt = Math.min(Math.max((now - lastFrameTime) / 1000, 0), 0.05);
           lastFrameTime = now;
 
-          if (state.level !== 4) {
+          if (state.level === 4) {
+            state.quizAnimTime += realDt;
+            drawQuizAnimation(state.quizAnimTime);
+          } else {
             if (state.isOscillating) {
               var simDt = realDt * state.timeScale;
               stepPhysics(simDt);
@@ -4734,12 +5012,10 @@
               }
             }
             drawScene();
-          } else {
-            state.quizAnimTime += realDt;
-            drawQuizAnimation(state.quizAnimTime);
           }
         } catch (err) {
-          showErrorBanner('Simulaation suorituksessa tapahtui virhe: ' + err.message);
+          console.error('Animaatiovirhe:', err);
+          showErrorBanner('Simulaation piirtämisessä tapahtui virhe.');
         } finally {
           animFrameId = window.requestAnimationFrame(animate);
         }
@@ -4748,37 +5024,41 @@
       function init() {
         if (isInitialized) return;
         isInitialized = true;
-
         try {
           canvas = document.getElementById('sim-canvas');
           ctx = canvas ? canvas.getContext('2d') : null;
-          if (!ctx) {
-            showErrorBanner('Selain ei tukenut 2D-piirtokangasta.');
+          if (!canvas || !ctx) {
+            showErrorBanner('Simulaatiokangasta ei voitu alustaa.');
             return;
           }
 
           resizeCanvas();
           updateSliderLabels();
+          setFreeType('pendulum', true);
+          setTimeScale(1);
+          bindEvents();
+          renderChallengeCards();
+          renderResearchPanel();
+          renderQuizPanel();
+          renderMeasurementLog();
+          renderCalculator();
+          updateBadges();
           updateInputLabels();
           updateMotionUI();
           updateStopwatchUI();
-          updateBadges();
-          renderMeasurementLog();
-          renderChallengeTable();
-          renderResearchPanel();
-          renderCalculator();
-          bindEvents();
-
           drawScene();
+
           lastFrameTime = performance.now();
+          if (animFrameId !== null) window.cancelAnimationFrame(animFrameId);
           animFrameId = window.requestAnimationFrame(animate);
         } catch (err) {
-          showErrorBanner('Simulaation käynnistyksessä tapahtui virhe: ' + err.message);
+          console.error('Käynnistysvirhe:', err);
+          showErrorBanner('Simulaation käynnistyksessä tapahtui virhe.');
         }
       }
 
-      window.onload = init;
-      if (document.readyState === 'complete') {
+      window.addEventListener('load', init);
+      if (document.readyState === 'complete' || document.readyState === 'interactive') {
         init();
       }
     })();
