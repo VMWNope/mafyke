@@ -4287,37 +4287,52 @@
             roundedRectPath(qCtx, sp.x - sp.bw / 2, sy4 - sp.bh / 2, sp.bw, sp.bh, 3);
             qCtx.fill();
             qCtx.stroke();
-
-            qCtx.font = '700 9.5px system-ui, sans-serif';
-            qCtx.fillStyle = '#475569';
-            qCtx.textAlign = 'center';
-            qCtx.textBaseline = 'middle';
-            qCtx.fillText(sp.ampLbl, sp.x, h - 9);
           }
         } else if (anim === 'pendulum_def' || anim === 'pendulum_count') {
+          var isPCount = (anim === 'pendulum_count');
           var pTop = 18;
           var pLen = 84;
           var pMaxA = 0.42;
           var pPeriod = 2.0;
+          var pCx = cx;
+          var pMountHalf = 28;
+
+          if (isPCount) {
+            qCtx.font = '700 11px system-ui, sans-serif';
+            var maxTextWP = Math.max(
+              qCtx.measureText('Heilahduksia: 10 / 10').width,
+              qCtx.measureText('Aika: 20,0 s').width
+            );
+            var textRightP = 12 + Math.ceil(maxTextWP) + 14;
+            var availWP = Math.max(84, w - textRightP - 10);
+            pCx = Math.max(cx, textRightP + availWP * 0.5);
+            var maxHalfSpanP = Math.max(24, Math.min(pCx - (textRightP + 4), (w - 8) - pCx) - 12);
+            var maxSinA = Math.min(0.95, maxHalfSpanP / pLen);
+            if (maxSinA < Math.sin(pMaxA)) {
+              pMaxA = Math.asin(Math.max(0.18, maxSinA));
+            }
+            pMountHalf = Math.min(28, Math.max(16, maxHalfSpanP));
+          }
+
           var pAng = pMaxA * Math.cos((2 * Math.PI * t) / pPeriod);
-          var px = cx + pLen * Math.sin(pAng);
+          var px = pCx + pLen * Math.sin(pAng);
           var py = pTop + pLen * Math.cos(pAng);
 
           qCtx.fillStyle = '#334155';
-          qCtx.fillRect(cx - 28, pTop - 6, 56, 6);
+          qCtx.fillRect(pCx - pMountHalf, pTop - 6, pMountHalf * 2, 6);
 
           qCtx.save();
           qCtx.setLineDash([4, 4]);
           qCtx.strokeStyle = '#cbd5e1';
           qCtx.lineWidth = 1.2;
           qCtx.beginPath();
-          qCtx.moveTo(cx, pTop);
-          qCtx.lineTo(cx, pTop + pLen + 10);
+          qCtx.moveTo(pCx, pTop);
+          qCtx.lineTo(pCx, pTop + pLen + 10);
           qCtx.stroke();
 
           qCtx.strokeStyle = '#7dd3fc';
           qCtx.beginPath();
-          qCtx.arc(cx, pTop, pLen, Math.PI / 2 - pMaxA, Math.PI / 2 + pMaxA);
+          qCtx.arc(pCx, pTop, pLen, Math.PI / 2 - pMaxA, Math.PI / 2 + pMaxA);
           qCtx.stroke();
           qCtx.restore();
 
@@ -4325,18 +4340,18 @@
           qCtx.strokeStyle = '#0284c7';
           qCtx.lineWidth = 1.4;
           qCtx.beginPath();
-          qCtx.arc(cx - pLen * Math.sin(pMaxA), pTop + pLen * Math.cos(pMaxA), 3.8, 0, Math.PI * 2);
+          qCtx.arc(pCx - pLen * Math.sin(pMaxA), pTop + pLen * Math.cos(pMaxA), 3.8, 0, Math.PI * 2);
           qCtx.fill();
           qCtx.stroke();
           qCtx.beginPath();
-          qCtx.arc(cx + pLen * Math.sin(pMaxA), pTop + pLen * Math.cos(pMaxA), 3.8, 0, Math.PI * 2);
+          qCtx.arc(pCx + pLen * Math.sin(pMaxA), pTop + pLen * Math.cos(pMaxA), 3.8, 0, Math.PI * 2);
           qCtx.fill();
           qCtx.stroke();
 
           qCtx.strokeStyle = '#334155';
           qCtx.lineWidth = 2;
           qCtx.beginPath();
-          qCtx.moveTo(cx, pTop);
+          qCtx.moveTo(pCx, pTop);
           qCtx.lineTo(px, py);
           qCtx.stroke();
 
@@ -4352,34 +4367,54 @@
           qCtx.fill();
           qCtx.stroke();
 
-          qCtx.font = '700 11px system-ui, sans-serif';
-          qCtx.fillStyle = '#475569';
-          qCtx.textAlign = 'left';
-          if (anim === 'pendulum_count') {
+          if (isPCount) {
             var cycleT = t % 20;
             var oscCount = Math.floor(cycleT / 2);
+            qCtx.font = '700 11px system-ui, sans-serif';
+            qCtx.fillStyle = '#475569';
+            qCtx.textAlign = 'left';
             qCtx.fillText('Heilahduksia: ' + oscCount + ' / 10', 12, 22);
             qCtx.font = '700 11px ui-monospace, monospace';
             qCtx.fillText('Aika: ' + fmtFi(cycleT, 1) + ' s', 12, 40);
-          } else {
-            qCtx.fillText('Ääriasennosta toiseen ja takaisin', 12, 22);
           }
         } else if (anim === 'spring_def' || anim === 'spring_count') {
+          var isSpCount = (anim === 'spring_count');
           var spTop = 14;
           var spEq = 74;
           var spAmp = 24;
-          var spPeriod = anim === 'spring_count' ? 0.5 : 1.0;
+          var spPeriod = isSpCount ? 0.5 : 1.0;
           var spY = spEq + spAmp * Math.cos((2 * Math.PI * t) / spPeriod);
+          var spCx = cx;
+          var spMountHalf = 28;
+          var spEqHalf = 44;
+          var spDotOffset = 36;
+
+          if (isSpCount) {
+            qCtx.font = '700 11px system-ui, sans-serif';
+            var maxTextWS = Math.max(
+              qCtx.measureText('Värähdyksiä: 10 / 10').width,
+              qCtx.measureText('Aika: 5,0 s').width
+            );
+            var textRightS = 12 + Math.ceil(maxTextWS) + 14;
+            var availWS = Math.max(84, w - textRightS - 10);
+            spCx = Math.max(cx, textRightS + availWS * 0.5);
+            var maxLeftS = Math.max(20, spCx - (textRightS + 4));
+            var maxRightS = Math.max(20, (w - 8) - spCx);
+            var maxHalfS = Math.min(maxLeftS, maxRightS);
+            spMountHalf = Math.min(28, Math.max(16, maxHalfS - 2));
+            spEqHalf = Math.min(44, Math.max(20, maxHalfS - 2));
+            spDotOffset = Math.min(36, Math.max(20, maxRightS - 6));
+          }
 
           qCtx.fillStyle = '#334155';
-          qCtx.fillRect(cx - 28, spTop - 5, 56, 5);
+          qCtx.fillRect(spCx - spMountHalf, spTop - 5, spMountHalf * 2, 5);
           qCtx.save();
           qCtx.setLineDash([4, 4]);
           qCtx.strokeStyle = '#cbd5e1';
           qCtx.lineWidth = 1.2;
           qCtx.beginPath();
-          qCtx.moveTo(cx - 44, spEq);
-          qCtx.lineTo(cx + 44, spEq);
+          qCtx.moveTo(spCx - spEqHalf, spEq);
+          qCtx.lineTo(spCx + spEqHalf, spEq);
           qCtx.stroke();
           qCtx.restore();
 
@@ -4387,11 +4422,11 @@
           qCtx.strokeStyle = '#0284c7';
           qCtx.lineWidth = 1.4;
           qCtx.beginPath();
-          qCtx.arc(cx + 36, spEq - spAmp, 3.5, 0, Math.PI * 2);
+          qCtx.arc(spCx + spDotOffset, spEq - spAmp, 3.5, 0, Math.PI * 2);
           qCtx.fill();
           qCtx.stroke();
           qCtx.beginPath();
-          qCtx.arc(cx + 36, spEq + spAmp, 3.5, 0, Math.PI * 2);
+          qCtx.arc(spCx + spDotOffset, spEq + spAmp, 3.5, 0, Math.PI * 2);
           qCtx.fill();
           qCtx.stroke();
 
@@ -4403,63 +4438,62 @@
           qCtx.lineWidth = 2;
           qCtx.lineJoin = 'round';
           qCtx.beginPath();
-          qCtx.moveTo(cx, spTop);
-          qCtx.lineTo(cx, coilStart);
+          qCtx.moveTo(spCx, spTop);
+          qCtx.lineTo(spCx, coilStart);
           for (var cIdx = 0; cIdx < coils; cIdx++) {
-            qCtx.lineTo(cx + 10, coilStart + (cIdx + 0.25) * stepH);
-            qCtx.lineTo(cx - 10, coilStart + (cIdx + 0.75) * stepH);
-            qCtx.lineTo(cx, coilStart + (cIdx + 1) * stepH);
+            qCtx.lineTo(spCx + 10, coilStart + (cIdx + 0.25) * stepH);
+            qCtx.lineTo(spCx - 10, coilStart + (cIdx + 0.75) * stepH);
+            qCtx.lineTo(spCx, coilStart + (cIdx + 1) * stepH);
           }
           qCtx.stroke();
 
-          var spGrad = qCtx.createLinearGradient(cx - 12, 0, cx + 12, 0);
+          var spGrad = qCtx.createLinearGradient(spCx - 12, 0, spCx + 12, 0);
           spGrad.addColorStop(0, '#92400e');
           spGrad.addColorStop(0.45, '#fbbf24');
           spGrad.addColorStop(1, '#78350f');
           qCtx.fillStyle = spGrad;
           qCtx.strokeStyle = '#78350f';
           qCtx.lineWidth = 1.3;
-          roundedRectPath(qCtx, cx - 12, spY - 11, 24, 22, 4);
+          roundedRectPath(qCtx, spCx - 12, spY - 11, 24, 22, 4);
           qCtx.fill();
           qCtx.stroke();
 
-          qCtx.font = '700 11px system-ui, sans-serif';
-          qCtx.fillStyle = '#475569';
-          qCtx.textAlign = 'left';
-          if (anim === 'spring_count') {
+          if (isSpCount) {
             var spCycle = t % 5;
             var spCount = Math.floor(spCycle / 0.5);
+            qCtx.font = '700 11px system-ui, sans-serif';
+            qCtx.fillStyle = '#475569';
+            qCtx.textAlign = 'left';
             qCtx.fillText('Värähdyksiä: ' + spCount + ' / 10', 12, 22);
             qCtx.font = '700 11px ui-monospace, monospace';
             qCtx.fillText('Aika: ' + fmtFi(spCycle, 1) + ' s', 12, 40);
-          } else {
-            qCtx.fillText('Värähdyksiä yhdessä sekunnissa', 12, 22);
           }
         } else if (anim === 'swing' || anim === 'swing_slow') {
           var swPeriod = anim === 'swing_slow' ? 3.0 : 2.0;
+          var swCx = anim === 'swing_slow' ? Math.min(w - 76, cx + 40) : cx;
           var swTop = 18;
           var swLen = 84;
           var swAng = 0.44 * Math.cos((2 * Math.PI * t) / swPeriod);
-          var seatX = cx + swLen * Math.sin(swAng);
+          var seatX = swCx + swLen * Math.sin(swAng);
           var seatY = swTop + swLen * Math.cos(swAng);
 
           qCtx.fillStyle = '#334155';
-          qCtx.fillRect(cx - 56, swTop - 5, 112, 6);
+          qCtx.fillRect(swCx - 56, swTop - 5, 112, 6);
           qCtx.strokeStyle = '#94a3b8';
           qCtx.lineWidth = 3;
           qCtx.beginPath();
-          qCtx.moveTo(cx - 50, swTop);
-          qCtx.lineTo(cx - 72, h - 8);
-          qCtx.moveTo(cx + 50, swTop);
-          qCtx.lineTo(cx + 72, h - 8);
+          qCtx.moveTo(swCx - 50, swTop);
+          qCtx.lineTo(swCx - 72, h - 8);
+          qCtx.moveTo(swCx + 50, swTop);
+          qCtx.lineTo(swCx + 72, h - 8);
           qCtx.stroke();
 
           qCtx.strokeStyle = '#475569';
           qCtx.lineWidth = 2;
           qCtx.beginPath();
-          qCtx.moveTo(cx - 10, swTop);
+          qCtx.moveTo(swCx - 10, swTop);
           qCtx.lineTo(seatX - 10, seatY);
-          qCtx.moveTo(cx + 10, swTop);
+          qCtx.moveTo(swCx + 10, swTop);
           qCtx.lineTo(seatX + 10, seatY);
           qCtx.stroke();
 
@@ -4471,17 +4505,15 @@
           qCtx.fill();
           qCtx.restore();
 
-          qCtx.font = '700 11px system-ui, sans-serif';
-          qCtx.fillStyle = '#475569';
-          qCtx.textAlign = 'left';
           if (anim === 'swing_slow') {
             var swCycle = t % 15;
             var swCount = Math.floor(swCycle / 3);
+            qCtx.font = '700 11px system-ui, sans-serif';
+            qCtx.fillStyle = '#475569';
+            qCtx.textAlign = 'left';
             qCtx.fillText('Heilahduksia: ' + swCount + ' / 5', 12, 22);
             qCtx.font = '700 11px ui-monospace, monospace';
             qCtx.fillText('Aika: ' + fmtFi(swCycle, 1) + ' s', 12, 40);
-          } else {
-            qCtx.fillText('Keinu • 1 heilahdus = 2 s', 12, 22);
           }
         } else if (anim === 'washer') {
           var vibX = 3.2 * Math.sin(2 * Math.PI * 10 * t);
@@ -4528,11 +4560,6 @@
           qCtx.moveTo(wx + 82, wy + 34);
           qCtx.quadraticCurveTo(wx + 87, wy + 46, wx + 82, wy + 58);
           qCtx.stroke();
-
-          qCtx.font = '700 11px system-ui, sans-serif';
-          qCtx.fillStyle = '#475569';
-          qCtx.textAlign = 'left';
-          qCtx.fillText('Pesukone • 10 Hz', 12, 22);
         } else if (anim === 'ruler' || anim === 'strip') {
           var isStrip = (anim === 'strip');
           var flexFreq = 5.0; // 5 Hz (T = 0,2 s)
@@ -4571,17 +4598,15 @@
           qCtx.fill();
           qCtx.stroke();
 
-          qCtx.font = '700 11px system-ui, sans-serif';
-          qCtx.fillStyle = '#475569';
-          qCtx.textAlign = 'left';
           if (isStrip) {
             var stCycle = t % 4;
             var stCount = Math.floor(stCycle * 5);
+            qCtx.font = '700 11px system-ui, sans-serif';
+            qCtx.fillStyle = '#475569';
+            qCtx.textAlign = 'left';
             qCtx.fillText('Teräsliuska: ' + stCount + ' / 20 värähdystä', 12, 22);
             qCtx.font = '700 11px ui-monospace, monospace';
             qCtx.fillText('Aika: ' + fmtFi(stCycle, 1) + ' s', 12, 40);
-          } else {
-            qCtx.fillText('Muoviviivoitin • 1 värähdys = 0,2 s', 12, 22);
           }
         } else if (anim === 'buoy') {
           var waterBase = 84;
@@ -4614,11 +4639,6 @@
           roundedRectPath(qCtx, cx - 44, dockY, 88, 14, 4);
           qCtx.fill();
           qCtx.stroke();
-
-          qCtx.font = '700 11px system-ui, sans-serif';
-          qCtx.fillStyle = '#475569';
-          qCtx.textAlign = 'left';
-          qCtx.fillText('Laineet keinuttavat • 0,25 Hz', 12, 22);
         } else if (anim === 'speaker') {
           var pulse = 4.5 * Math.sin(2 * Math.PI * 14 * t);
           var sx0 = cx - 72;
@@ -4643,11 +4663,6 @@
             qCtx.arc(sx0 + 62, 66, rDist, -0.55, 0.55);
             qCtx.stroke();
           }
-
-          qCtx.font = '700 11px system-ui, sans-serif';
-          qCtx.fillStyle = '#475569';
-          qCtx.textAlign = 'left';
-          qCtx.fillText('Bassokaiutin • 100 Hz', 12, 22);
         } else if (anim === 'bird') {
           var flap = Math.sin(2 * Math.PI * 2 * t);
           var bodyY = cy + 6 - flap * 7;
@@ -4683,11 +4698,6 @@
           qCtx.lineTo(cx + 15, bodyY + 5);
           qCtx.closePath();
           qCtx.fill();
-
-          qCtx.font = '700 11px system-ui, sans-serif';
-          qCtx.fillStyle = '#475569';
-          qCtx.textAlign = 'left';
-          qCtx.fillText('Merikotkan siiveniskut • 2 Hz', 12, 22);
         }
 
         qCtx.restore();
