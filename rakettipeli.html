@@ -2092,7 +2092,7 @@
         ctx.restore();
       }
 
-  function drawNetForceArrow() {
+   function drawNetForceArrow() {
      const r = state.rocket;
      const f = r.forces;
      if (!r.alive || f.net < 50) return;
@@ -2103,9 +2103,12 @@
      const rx = toScreenX(r.x);
      const ry = toScreenY(r.y);
      const ang = Math.atan2(-f.ay, f.ax); // Ruudun Y-akseli osoittaa alaspäin
-     const len = clamp(24 + (f.net / FULL_THRUST) * 96, 24, 150);
-     const headLen = 12;
-     const headHalfW = 7;
+
+     // Skaalataan nuoli kameran zoomin (state.camera.scale) mukana
+     const z = state.camera.scale / 9;
+     const len = clamp(24 + (f.net / FULL_THRUST) * 96, 24, 150) * z;
+     const headLen = 12 * z;
+     const headHalfW = 7 * z;
 
      ctx.save();
      ctx.translate(rx, ry);
@@ -2114,24 +2117,24 @@
      // Tumma reunus, jotta nuoli erottuu myös Venuksen kirkkaalla taivaalla
      ctx.lineCap = 'round';
      ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
-     ctx.lineWidth = 6.5;
+     ctx.lineWidth = Math.max(2.5, 6.5 * z);
      ctx.beginPath();
      ctx.moveTo(0, 0);
-     ctx.lineTo(len - headLen + 2, 0);
+     ctx.lineTo(Math.max(0, len - headLen + 2 * z), 0);
      ctx.stroke();
 
      // Keltainen nuolen varsi (sama väri kuin HUD:n F_kok)
      ctx.strokeStyle = '#facc15';
-     ctx.lineWidth = 3.5;
+     ctx.lineWidth = Math.max(1.5, 3.5 * z);
      ctx.beginPath();
      ctx.moveTo(0, 0);
-     ctx.lineTo(len - headLen + 2, 0);
+     ctx.lineTo(Math.max(0, len - headLen + 2 * z), 0);
      ctx.stroke();
 
      // Nuolen kärki
      ctx.fillStyle = '#fde047';
      ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
-     ctx.lineWidth = 1.6;
+     ctx.lineWidth = Math.max(1, 1.6 * z);
      ctx.beginPath();
      ctx.moveTo(len, 0);
      ctx.lineTo(len - headLen, -headHalfW);
@@ -2143,19 +2146,20 @@
      // Piste kapselin massakeskipisteessä
      ctx.fillStyle = '#fef08a';
      ctx.beginPath();
-     ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+     ctx.arc(0, 0, Math.max(1.8, 3.2 * z), 0, Math.PI * 2);
      ctx.fill();
 
      ctx.restore();
 
      // Pieni Fkok-tunniste nuolen kärjen vieressä (pysyy aina oikein päin)
-     const lx = rx + Math.cos(ang) * (len + 14);
-     const ly = ry + Math.sin(ang) * (len + 14);
+     const fontSize = Math.round(clamp(11 * z, 8, 13));
+     const lx = rx + Math.cos(ang) * (len + 14 * z);
+     const ly = ry + Math.sin(ang) * (len + 14 * z);
      ctx.save();
-     ctx.font = '800 11px Inter, sans-serif';
+     ctx.font = `800 ${fontSize}px Inter, sans-serif`;
      ctx.textAlign = 'center';
      ctx.textBaseline = 'middle';
-     ctx.lineWidth = 3;
+     ctx.lineWidth = Math.max(2, 3 * z);
      ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
      ctx.strokeText('Fkok', lx, ly);
      ctx.fillStyle = '#fde047';
