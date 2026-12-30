@@ -113,6 +113,7 @@
           <button id="btn-facts" type="button" title="Mekaniikan faktakirjasto" class="hidden px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800/80 hover:bg-slate-700 text-amber-200 border border-slate-600/50 transition">Faktat</button>
           <button id="btn-restart" type="button" title="Aloita kenttä alusta (R)" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800/80 hover:bg-slate-700 text-slate-100 border border-slate-600/50 transition">Uudelleen</button>
           <button id="btn-sound" type="button" title="Äänet päälle/pois" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800/80 hover:bg-slate-700 text-emerald-300 border border-slate-600/50 transition">Äänet: ON</button>
+   <button id="btn-force-arrow" type="button" title="Kokonaisvoimanuoli päälle/pois" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800/80 hover:bg-slate-700 text-yellow-300 border border-slate-600/50 transition">Voimanuoli: ON</button>
         </div>
       </div>
     </header>
@@ -313,6 +314,8 @@
       // =========================================================================
       const FULL_THRUST = 34000;          // N — Porras 2: täysi teho
       const FINE_THRUST = 11500;          // N — Porras 1: hienosäätö
+   const RAMP_UP_RATE = 2.0;           // porrasta/s (0,5 s per porras -> 1,0 s täyteen)
+   const RAMP_DOWN_RATE = 10.0;        // porrasta/s (0,1 s per porras -> 0,2 s nollaan)
       const IDLE_RADIUS_THRESHOLD = 0.24; // Tatin sisin neutraalivyöhyke
       const FINE_RADIUS_THRESHOLD = 0.62; // Tatin sisäosa = hienosäätö, ulkokehä = täysi teho
 
@@ -532,9 +535,11 @@
         completedInRound: new Set(),
         phase: 'intro', previousPhase: 'flying', introReturnPhase: 'flying',
         modalOpenedAt: 0, soundEnabled: true, shiftHeld: false,
+     showForceArrow: true,
         keys: { up: false, down: false, left: false, right: false },
         stick: { active: false, pointerId: null, nx: 0, ny: 0, mag: 0, useFullPower: true },
         ctrl: { tx: 0, ty: 0, ix: 0, iy: 0, thrustMag: 0, fine: false, active: false, stickEngaged: false },
+     nozzles: { up: 0, down: 0, left: 0, right: 0 },
         rocket: {
           x: 0, y: ROCKET_HALF_H, vx: 0, vy: 0,
           fuel: 110, maxFuel: 110, fuelUsed: 0, fuelRate: 0,
@@ -741,30 +746,54 @@
       // =========================================================================
       // 5. OHJAUSVEKTORI JA ANALOGIATATTI (2 TEHOPORRASTA)
       // =========================================================================
-      function computeControlVector() {
-        let ix = 0, iy = 0;
-        const stickEngaged = state.stick.active && state.stick.mag >= IDLE_RADIUS_THRESHOLD;
+  function rampToward(cur, target, dt) {
+     if (dt <= 0) return cur;
+     const rate = target > cur ? RAMP_UP_RATE : RAMP_DOWN_RATE;
+     const step = rate * dt;
+     if (Math.abs(target - cur) <= step) return target;
+     return cur + Math.sign(target - cur) * step;
+   }
 
-        if (stickEngaged) {
-          const ang = Math.atan2(state.stick.ny, state.stick.nx);
-          ix = Math.cos(ang);
-          iy = Math.sin(ang);
-        } else if (!state.stick.active) {
-          const h = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
-          const v = (state.keys.up ? 1 : 0) - (state.keys.down ? 1 : 0);
-          if (h || v) {
-            const len = Math.hypot(h, v);
-            ix = h / len;
-            iy = v / len;
-          }
-        }
+   function stageToThrust(stage) {
+     if (stage <= 0) return 0;
+     if (stage <= 1) return stage * FINE_THRUST;
+     return FINE_THRUST + (stage - 1) * (FULL_THRUST - FINE_THRUST);
+   }
 
-        const fine = state.stick.active ? (!state.stick.useFullPower || state.shiftHeld) : state.shiftHeld;
-        const active = ix !== 0 || iy !== 0;
-        const thrustMag = active ? (fine ? FINE_THRUST : FULL_THRUST) : 0;
+   function computeControlVector(dt = 0) {
+     let reqX = 0, reqY = 0;
+     const stickEngaged = state.stick.active && state.stick.mag >= IDLE_RADIUS_THRESHOLD;
 
-        return Object.assign(state.ctrl, { tx: ix * thrustMag, ty: iy * thrustMag, ix, iy, thrustMag, fine, active, stickEngaged });
-      }
+     if (stickEngaged) {
+       const ang = Math.atan2(state.stick.ny, state.stick.nx);
+       const c = Math.cos(ang);
+       const s = Math.sin(ang);
+       const norm = Math.max(Math.abs(c), Math.abs(s));
+       reqX = c / norm;
+       reqY = s / norm;
+     } else if (!state.stick.active) {
+       reqX = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+       reqY = (state.keys.up ? 1 : 0) - (state.keys.down ? 1 : 0);
+     }
+
+     const fine = state.stick.active ? (!state.stick.useFullPower || state.shiftHeld) : state.shiftHeld;
+     const maxStage = fine ? 1 : 2;
+     const n = state.nozzles;
+
+     n.right = rampToward(n.right, Math.max(0, reqX) * maxStage, dt);
+     n.left  = rampToward(n.left,  Math.max(0, -reqX) * maxStage, dt);
+     n.up    = rampToward(n.up,    Math.max(0, reqY) * maxStage, dt);
+     n.down  = rampToward(n.down,  Math.max(0, -reqY) * maxStage, dt);
+
+     const tx = stageToThrust(n.right) - stageToThrust(n.left);
+     const ty = stageToThrust(n.up) - stageToThrust(n.down);
+     const thrustMag = Math.hypot(tx, ty);
+     const ix = (n.right - n.left) * 0.5;
+     const iy = (n.up - n.down) * 0.5;
+     const active = n.up > 0 || n.down > 0 || n.left > 0 || n.right > 0;
+
+     return Object.assign(state.ctrl, { tx, ty, ix, iy, thrustMag, fine, active, stickEngaged });
+   }
 
       function syncControlIndicators(ctrl) {
         if (state.hudCache.stageFine !== ctrl.fine) {
@@ -849,7 +878,7 @@
         const thrustMag = hasThrust ? ctrl.thrustMag : 0;
         audio.updateThruster(thrustMag / FULL_THRUST);
 
-        const burnRate = (thrustMag / FULL_THRUST) * BURN_RATE_FULL + (!r.onPad && cfg.auxBurn > 0 && r.fuel > 0 ? cfg.auxBurn : 0);
+       const burnRate = ((Math.abs(tx) + Math.abs(ty)) / FULL_THRUST) * BURN_RATE_FULL + (!r.onPad && cfg.auxBurn > 0 && r.fuel > 0 ? cfg.auxBurn : 0);
         r.fuelRate = burnRate;
         if (burnRate > 0) {
           const consumed = Math.min(r.fuel, burnRate * dt);
@@ -1608,6 +1637,7 @@
 
         drawAirflowLines(nowSec);
         if (state.rocket.alive) drawRocket(scale, nowSec);
+ if (state.rocket.alive && state.showForceArrow) drawNetForceArrow();
         drawOffscreenIndicators(allStars);
         drawRadar(p);
       }
@@ -2062,6 +2092,76 @@
         ctx.restore();
       }
 
+  function drawNetForceArrow() {
+     const r = state.rocket;
+     const f = r.forces;
+     if (!r.alive || f.net < 50) return;
+
+     const aMag = Math.hypot(f.ax, f.ay);
+     if (aMag < 1e-4) return;
+
+     const rx = toScreenX(r.x);
+     const ry = toScreenY(r.y);
+     const ang = Math.atan2(-f.ay, f.ax); // Ruudun Y-akseli osoittaa alaspäin
+     const len = clamp(24 + (f.net / FULL_THRUST) * 96, 24, 150);
+     const headLen = 12;
+     const headHalfW = 7;
+
+     ctx.save();
+     ctx.translate(rx, ry);
+     ctx.rotate(ang);
+
+     // Tumma reunus, jotta nuoli erottuu myös Venuksen kirkkaalla taivaalla
+     ctx.lineCap = 'round';
+     ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
+     ctx.lineWidth = 6.5;
+     ctx.beginPath();
+     ctx.moveTo(0, 0);
+     ctx.lineTo(len - headLen + 2, 0);
+     ctx.stroke();
+
+     // Keltainen nuolen varsi (sama väri kuin HUD:n F_kok)
+     ctx.strokeStyle = '#facc15';
+     ctx.lineWidth = 3.5;
+     ctx.beginPath();
+     ctx.moveTo(0, 0);
+     ctx.lineTo(len - headLen + 2, 0);
+     ctx.stroke();
+
+     // Nuolen kärki
+     ctx.fillStyle = '#fde047';
+     ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+     ctx.lineWidth = 1.6;
+     ctx.beginPath();
+     ctx.moveTo(len, 0);
+     ctx.lineTo(len - headLen, -headHalfW);
+     ctx.lineTo(len - headLen, headHalfW);
+     ctx.closePath();
+     ctx.fill();
+     ctx.stroke();
+
+     // Piste kapselin massakeskipisteessä
+     ctx.fillStyle = '#fef08a';
+     ctx.beginPath();
+     ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+     ctx.fill();
+
+     ctx.restore();
+
+     // Pieni Fkok-tunniste nuolen kärjen vieressä (pysyy aina oikein päin)
+     const lx = rx + Math.cos(ang) * (len + 14);
+     const ly = ry + Math.sin(ang) * (len + 14);
+     ctx.save();
+     ctx.font = '800 11px Inter, sans-serif';
+     ctx.textAlign = 'center';
+     ctx.textBaseline = 'middle';
+     ctx.lineWidth = 3;
+     ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+     ctx.strokeText('Fkok', lx, ly);
+     ctx.fillStyle = '#fde047';
+     ctx.fillText('Fkok', lx, ly);
+     ctx.restore();
+   }
       function drawOffscreenIndicators(allStars) {
         const drawTarget = (tx, ty, color) => {
           const sx = toScreenX(tx);
@@ -2160,6 +2260,7 @@
         state.shiftHeld = false;
         state.keys.up = state.keys.down = state.keys.left = state.keys.right = false;
         resetStick();
+     state.nozzles.up = state.nozzles.down = state.nozzles.left = state.nozzles.right = 0;
         syncControlIndicators(computeControlVector());
       }
 
@@ -2249,12 +2350,20 @@
       $('btn-close-facts').addEventListener('click', () => closeOverlayModal(ui.modalFacts, state.previousPhase));
       ui.btnRestart.addEventListener('click', () => loadLevel(state.planetIndex, false));
 
-      ui.btnSound.addEventListener('click', () => {
+   ui.btnSound.addEventListener('click', () => {
         state.soundEnabled = !state.soundEnabled;
         ui.btnSound.textContent = state.soundEnabled ? 'Äänet: ON' : 'Äänet: OFF';
         ui.btnSound.classList.toggle('text-emerald-300', state.soundEnabled);
         ui.btnSound.classList.toggle('text-slate-400', !state.soundEnabled);
         if (!state.soundEnabled) audio.updateThruster(0);
+      });
+
+      const btnForceArrow = $('btn-force-arrow');
+      btnForceArrow.addEventListener('click', () => {
+        state.showForceArrow = !state.showForceArrow;
+        btnForceArrow.textContent = state.showForceArrow ? 'Voimanuoli: ON' : 'Voimanuoli: OFF';
+        btnForceArrow.classList.toggle('text-yellow-300', state.showForceArrow);
+        btnForceArrow.classList.toggle('text-slate-400', !state.showForceArrow);
       });
 
       // =========================================================================
@@ -2267,7 +2376,7 @@
 
           if (state.toastTimer > 0 && (state.toastTimer -= dt) <= 0) ui.toast.classList.add('hidden');
 
-          const ctrl = computeControlVector();
+       const ctrl = computeControlVector(state.phase === 'flying' ? dt : 0);
           syncControlIndicators(ctrl);
 
           if (state.phase === 'flying') {
