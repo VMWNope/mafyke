@@ -1,0 +1,2553 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rakettipeli</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #070b14; color: #f8fafc; touch-action: none; }
+    #game-wrapper { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column; }
+    #game-canvas { display: block; width: 100%; height: 100%; position: absolute; inset: 0; z-index: 1; }
+    #confetti-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
+
+    .glass-panel { background: rgba(10, 16, 30, 0.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(148, 163, 184, 0.24); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42); }
+
+    /* Analogiatatti (sisäosa = hienosäätö, ulkokehä = täysi teho) */
+    #joystick-zone {
+      position: relative; pointer-events: auto; width: 148px; height: 148px; border-radius: 50%; flex-shrink: 0;
+      background: radial-gradient(circle at center, rgba(249, 115, 22, 0.10) 0%, rgba(15, 23, 42, 0.76) 56%, rgba(56, 189, 248, 0.16) 100%);
+      border: 2px solid rgba(56, 189, 248, 0.52);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), inset 0 0 0 1px rgba(249, 115, 22, 0.22);
+      touch-action: none; cursor: grab; transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+    }
+    #joystick-zone:active { cursor: grabbing; }
+    #joystick-zone::before, #joystick-zone::after {
+      content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+    }
+    #joystick-zone::before { width: 56%; height: 56%; border: 1.5px dashed rgba(251, 146, 60, 0.62); }
+    #joystick-zone::after { width: 24%; height: 24%; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.45); }
+    #joystick-zone.engaged-fine {
+      border-color: rgba(251, 146, 60, 0.94); box-shadow: 0 0 24px rgba(249, 115, 22, 0.45);
+      background: radial-gradient(circle at center, rgba(249, 115, 22, 0.24) 0%, rgba(124, 45, 18, 0.54) 62%, rgba(15, 23, 42, 0.78) 100%);
+    }
+    #joystick-zone.engaged-full {
+      border-color: rgba(56, 189, 248, 0.96); box-shadow: 0 0 26px rgba(56, 189, 248, 0.54);
+      background: radial-gradient(circle at center, rgba(2, 132, 199, 0.16) 0%, rgba(15, 23, 42, 0.74) 55%, rgba(56, 189, 248, 0.36) 100%);
+    }
+    #joystick-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+    #joystick-knob {
+      position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%;
+      background: linear-gradient(145deg, #38bdf8, #0284c7); border: 2.5px solid #e0f2fe;
+      box-shadow: 0 6px 16px rgba(56, 189, 248, 0.55); pointer-events: none; transform: translate3d(0, 0, 0);
+      transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    #joystick-knob.fine { background: linear-gradient(145deg, #fb923c, #ea580c); border-color: #fed7aa; box-shadow: 0 6px 18px rgba(249, 115, 22, 0.65); }
+    @media (min-width: 640px) {
+      #joystick-zone { width: 164px; height: 164px; }
+      #joystick-knob { width: 52px; height: 52px; margin: -26px 0 0 -26px; }
+    }
+
+    .planet-pill { transition: all 0.18s ease; white-space: nowrap; }
+    .planet-pill.active { background: linear-gradient(135deg, #2563eb, #0ea5e9); color: #fff; border-color: rgba(186, 230, 253, 0.75); box-shadow: 0 0 14px rgba(14, 165, 233, 0.45); }
+    .round-badge { background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(14, 165, 233, 0.25)); border: 1px solid rgba(129, 140, 248, 0.5); }
+    sub { font-size: 0.72em; line-height: 0; position: relative; vertical-align: baseline; bottom: -0.22em; }
+
+    @keyframes popIn { 0% { opacity: 0; transform: scale(0.92) translateY(10px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+    @keyframes growFromStar {
+      0% { opacity: 0; transform: translate(var(--origin-x, 0px), var(--origin-y, 0px)) scale(0.06) rotate(-14deg); filter: brightness(2.2); }
+      38% { opacity: 1; filter: brightness(1.25); }
+      100% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); filter: brightness(1); }
+    }
+    @keyframes resumePop { 0% { opacity: 0; transform: scale(0.92); } 100% { opacity: 1; transform: scale(1); } }
+    @keyframes pulseGlow { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.55)); } 50% { transform: scale(1.08); filter: drop-shadow(0 0 20px rgba(250, 204, 21, 0.95)); } }
+    @keyframes clapBounce { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-7px) rotate(8deg); } }
+    .modal-card { animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .star-grow-in { animation: growFromStar 0.44s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; }
+    .resume-pop { animation: resumePop 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .trophy-glow { animation: pulseGlow 1.8s ease-in-out infinite; }
+    .clap-anim { display: inline-block; animation: clapBounce 0.65s ease-in-out infinite; }
+
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+
+    .quiz-option { transition: all 0.16s ease; text-align: left; }
+    .quiz-option:hover:not(:disabled) { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.7); transform: translateX(3px); }
+    .quiz-option.correct { background: rgba(16, 185, 129, 0.25) !important; border-color: #10b981 !important; color: #d1fae5 !important; }
+    .quiz-option.wrong { background: rgba(239, 68, 68, 0.25) !important; border-color: #ef4444 !important; color: #fee2e2 !important; }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="game-canvas"></canvas>
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- YLÄPALKKI -->
+    <header class="relative z-20 w-full px-2 sm:px-4 pt-2 pb-1 pointer-events-none">
+      <div class="glass-panel rounded-2xl px-2.5 sm:px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-md shrink-0">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/>
+              <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>
+              <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <div class="text-xs sm:text-sm font-extrabold tracking-tight text-white">Rakettipeli</div>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span id="round-badge" class="round-badge text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full text-sky-200">Kierros 1/3 · 2 tähteä</span>
+            </div>
+          </div>
+        </div>
+
+        <nav id="planet-nav" class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto max-w-full py-0.5"></nav>
+
+        <div class="flex items-center gap-1.5">
+          <button id="btn-info" type="button" title="Taivaankappaleen tiedot" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800/80 hover:bg-slate-700 text-sky-200 border border-slate-600/50 transition">Tiedot</button>
+          <button id="btn-controls" type="button" title="Liikkumisen ohjeet" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800/80 hover:bg-slate-700 text-indigo-200 border border-slate-600/50 transition">Ohjeet</button>
+          <button id="btn-facts" type="button" title="Mekaniikan faktakirjasto" class="hidden px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800/80 hover:bg-slate-700 text-amber-200 border border-slate-600/50 transition">Faktat</button>
+          <button id="btn-restart" type="button" title="Aloita kenttä alusta (R)" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800/80 hover:bg-slate-700 text-slate-100 border border-slate-600/50 transition">Uudelleen</button>
+          <button id="btn-sound" type="button" title="Äänet päälle/pois" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800/80 hover:bg-slate-700 text-emerald-300 border border-slate-600/50 transition">Äänet: ON</button>
+          <button id="btn-force-arrow" type="button" title="Kokonaisvoimanuoli päälle/pois" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800/80 hover:bg-slate-700 text-yellow-300 border border-slate-600/50 transition">Voimanuoli: ON</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- HUD -->
+    <aside class="relative z-20 px-2 sm:px-4 pt-1 pointer-events-none flex items-start justify-between">
+      <div class="glass-panel rounded-2xl p-2.5 sm:p-3 w-[242px] sm:w-[320px] pointer-events-auto space-y-2">
+        <div>
+          <div class="flex items-center justify-between text-[14px] sm:text-[16px] font-bold mb-1">
+            <span class="text-slate-300">Polttoaine</span>
+            <span id="hud-fuel-text" class="text-amber-300 tabular-nums">110,0 kg</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-900/90 rounded-full overflow-hidden border border-slate-700/70">
+            <div id="hud-fuel-bar" class="h-full bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400 transition-all duration-75" style="width:100%"></div>
+          </div>
+          <div class="flex items-center justify-between text-[13px] text-slate-400 mt-1 tabular-nums">
+            <span id="hud-fuel-used">Kulutettu: 0,0 kg</span>
+            <span id="hud-fuel-rate">0,0 kg/s</span>
+          </div>
+          <div id="hud-aux-note" class="hidden text-[13px] text-rose-300 font-semibold mt-0.5">Vakautusjärjestelmä: 0,7 kg/s</div>
+        </div>
+
+        <div class="flex items-center justify-between pt-1.5 border-t border-slate-700/60">
+          <span class="text-[14px] font-bold text-slate-300">Tähdet</span>
+          <div id="hud-stars" class="flex items-center gap-1 text-[21px] leading-none"></div>
+        </div>
+
+        <div class="pt-1.5 border-t border-slate-700/60 space-y-1 text-[14px] sm:text-[16px]">
+          <div class="text-[13px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Voimien erittely</div>
+          <div class="flex items-center justify-between tabular-nums"><span class="text-rose-300 font-semibold">G <span class="text-slate-400 font-normal text-[13px]">(painovoima)</span></span><span id="hud-f-g" class="font-bold text-rose-200">0 N</span></div>
+          <div class="flex items-center justify-between tabular-nums"><span class="text-sky-300 font-semibold">F<sub>vastus</sub></span><span id="hud-f-drag" class="font-bold text-sky-200">0 N</span></div>
+          <div class="flex items-center justify-between tabular-nums"><span class="text-orange-300 font-semibold">F<sub>työntö</sub></span><span id="hud-f-thrust" class="font-bold text-orange-200">0 N</span></div>
+          <div id="hud-row-buoy" class="hidden flex items-center justify-between tabular-nums"><span class="text-teal-300 font-semibold">F<sub>noste</sub></span><span id="hud-f-buoy" class="font-bold text-teal-200">0 N</span></div>
+          <div id="hud-row-normal" class="hidden flex items-center justify-between tabular-nums"><span class="text-emerald-300 font-semibold">F<sub>tuki</sub></span><span id="hud-f-normal" class="font-bold text-emerald-200">0 N</span></div>
+          <div class="flex items-center justify-between pt-1 mt-1 border-t border-slate-700/60 tabular-nums"><span class="text-yellow-300 font-extrabold">F<sub>kok</sub></span><span id="hud-f-net" class="font-extrabold text-yellow-200">0 N</span></div>
+        </div>
+
+        <div class="pt-1.5 border-t border-slate-700/60 grid grid-cols-2 gap-1.5 text-[14px] sm:text-[16px]">
+          <div class="bg-slate-900/70 rounded-xl px-2 py-1.5 border border-slate-700/50">
+            <div class="text-[13px] text-slate-400 font-semibold">Vauhti (v)</div>
+            <div id="hud-speed" class="font-extrabold text-white tabular-nums">0,0 m/s</div>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl px-2 py-1.5 border border-slate-700/50">
+            <div class="text-[13px] text-slate-400 font-semibold">Kiihtyvyys (a)</div>
+            <div id="hud-accel" class="font-extrabold text-cyan-300 tabular-nums">0,0 m/s²</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast-banner" class="hidden mt-[96px] sm:mt-[118px] glass-panel rounded-2xl px-3.5 py-2 text-[16px] sm:text-[18px] font-bold text-amber-200 border-amber-400/50 max-w-[260px] sm:max-w-sm text-right shadow-xl"></div>
+    </aside>
+
+    <!-- ALAREUNAN OHJAIMET -->
+    <div class="mt-auto relative z-20 w-full px-3 sm:px-6 pb-3 sm:pb-5 flex items-end justify-end md:justify-between gap-3 pointer-events-none">
+      <div class="hidden md:block w-[164px]" aria-hidden="true"></div>
+
+      <div id="status-pill" class="hidden md:flex items-center gap-2 glass-panel rounded-full px-4 py-1.5 text-xs font-semibold text-slate-200 pointer-events-auto mb-1">
+        <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+        <span id="status-text">Nouse ilmaan ja kerää tähdet!</span>
+      </div>
+
+      <div class="pointer-events-auto">
+        <div id="joystick-zone" aria-label="Virtuaalinen analogiatatti">
+          <svg id="joystick-svg" viewBox="0 0 100 100" aria-hidden="true">
+            <line id="joystick-vector" x1="50" y1="50" x2="50" y2="50" stroke="rgba(56, 189, 248, 0.9)" stroke-width="2.2" stroke-linecap="round" opacity="0" />
+          </svg>
+          <div id="joystick-knob"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAALI 1: TAIVAANKAPPALEEN TIETOIKKUNA -->
+    <div id="modal-intro" class="hidden fixed inset-0 z-[55] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+      <div class="modal-card glass-panel rounded-3xl max-w-4xl w-full p-4 sm:p-5 border border-sky-400/35 max-h-[92vh] overflow-y-auto custom-scroll">
+        <div class="flex items-start justify-between gap-3 mb-2.5">
+          <div>
+            <div id="intro-subtitle" class="text-[16px] font-bold uppercase tracking-wider text-sky-400">Kenttätiedote</div>
+            <h2 id="intro-title" class="text-[31px] sm:text-[39px] font-black text-white mt-0.5 leading-tight">Maa</h2>
+          </div>
+          <div id="intro-icon" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-[31px] shrink-0 bg-slate-800/90 border border-slate-600/60">🌍</div>
+        </div>
+        <p id="intro-desc" class="text-[18px] text-slate-200 leading-relaxed mb-3"></p>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+          <div class="bg-slate-900/80 rounded-2xl p-2 sm:p-2.5 border border-slate-700/60"><div class="text-[14px] font-semibold text-slate-400">Kerättävät tähdet</div><div id="intro-stars" class="text-[21px] sm:text-[23px] font-extrabold text-yellow-300 mt-0.5"></div></div>
+          <div class="bg-slate-900/80 rounded-2xl p-2 sm:p-2.5 border border-slate-700/60"><div class="text-[14px] font-semibold text-slate-400">Lähtöpolttoaine</div><div id="intro-fuel" class="text-[21px] sm:text-[23px] font-extrabold text-amber-300 mt-0.5"></div></div>
+          <div class="bg-slate-900/80 rounded-2xl p-2 sm:p-2.5 border border-slate-700/60"><div class="text-[14px] font-semibold text-slate-400">Putoamiskiihtyvyys (g)</div><div id="intro-g" class="text-[21px] sm:text-[23px] font-extrabold text-rose-300 mt-0.5"></div></div>
+          <div class="bg-slate-900/80 rounded-2xl p-2 sm:p-2.5 border border-slate-700/60"><div class="text-[14px] font-semibold text-slate-400">Lähtömassa (m)</div><div id="intro-mass" class="text-[21px] sm:text-[23px] font-extrabold text-indigo-300 mt-0.5"></div></div>
+          <div class="bg-slate-900/80 rounded-2xl p-2 sm:p-2.5 border border-slate-700/60"><div class="text-[14px] font-semibold text-slate-400">Kaasukehän tiheys (ρ<sub>0</sub>)</div><div id="intro-rho" class="text-[21px] sm:text-[23px] font-extrabold text-sky-300 mt-0.5"></div></div>
+          <div class="bg-slate-900/80 rounded-2xl p-2 sm:p-2.5 border border-slate-700/60"><div class="text-[14px] font-semibold text-slate-400">Lähtöpaino (G)</div><div id="intro-weight" class="text-[21px] sm:text-[23px] font-extrabold text-orange-300 mt-0.5"></div></div>
+          <div class="col-span-2 bg-slate-900/80 rounded-2xl p-2 sm:p-2.5 border border-slate-700/60"><div class="text-[14px] font-semibold text-slate-400">Väliaineen vastus (F<sub>vastus</sub>)</div><div id="intro-drag-level" class="text-[21px] sm:text-[23px] font-extrabold text-emerald-300 mt-0.5"></div></div>
+        </div>
+        <div class="flex flex-col md:flex-row md:items-stretch gap-3">
+          <div id="intro-tip-box" class="bg-sky-950/55 border border-sky-500/35 rounded-2xl p-3 flex-1">
+            <div id="intro-tip-heading" class="text-[16px] font-extrabold uppercase tracking-wider text-sky-300 mb-1">Mitä huomioida lennolla?</div>
+            <div id="intro-physics-tip" class="text-[16px] sm:text-[18px] text-sky-100 leading-relaxed"></div>
+          </div>
+          <button id="btn-start-flight" type="button" class="w-full md:w-52 shrink-0 py-3 px-5 rounded-2xl font-extrabold text-[21px] text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 shadow-lg shadow-sky-600/30 transition active:scale-[0.98]">Aloita lento</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAALI 1B: TÄHDESTÄ KASVAVA FAKTARUUTU -->
+    <div id="modal-star-fact" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-[3px] flex items-end justify-center p-3 sm:p-4 pb-8 sm:pb-12">
+      <div id="star-fact-card" class="glass-panel rounded-3xl max-w-md w-full p-5 sm:p-6 border-2 border-amber-400/65 shadow-2xl shadow-amber-500/15">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <span id="star-fact-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-400/45">★ Fysiikkafakta</span>
+          <span id="star-fact-count" class="text-xs font-bold text-slate-300"></span>
+        </div>
+        <div class="bg-slate-900/80 border border-amber-400/25 rounded-2xl p-4 mb-5">
+          <p id="star-fact-text" class="text-sm sm:text-base text-slate-100 leading-relaxed font-medium"></p>
+        </div>
+        <button id="btn-close-star-fact" type="button" class="w-full py-3.5 rounded-2xl font-extrabold text-base text-white bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 shadow-lg shadow-amber-600/30 transition active:scale-[0.98]">Sulje fakta</button>
+      </div>
+    </div>
+
+    <!-- KELLUVA JATKA LENTOA -PAINIKE -->
+    <div id="resume-flight-layer" class="hidden fixed inset-0 z-50 pointer-events-none">
+      <button id="btn-resume-flight" type="button" class="resume-pop pointer-events-auto fixed rounded-2xl font-extrabold text-base text-white bg-gradient-to-r from-emerald-500 to-sky-500 hover:from-emerald-400 hover:to-sky-400 border border-emerald-200/50 shadow-2xl shadow-emerald-600/40 transition active:scale-[0.98]">Jatka lentoa</button>
+    </div>
+
+    <!-- MODAALI 2: TULOS -->
+    <div id="modal-result" class="hidden fixed inset-0 z-40 bg-slate-950/78 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+      <div class="modal-card glass-panel rounded-3xl max-w-lg w-full p-5 sm:p-6 border border-slate-600/50 max-h-[92vh] overflow-y-auto custom-scroll">
+        <div class="flex items-center gap-3 mb-3">
+          <div id="result-badge-icon" class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0">🚀</div>
+          <div>
+            <div id="result-kicker" class="text-xs font-bold uppercase tracking-wider text-emerald-400"></div>
+            <h2 id="result-title" class="text-xl sm:text-2xl font-black text-white"></h2>
+          </div>
+        </div>
+        <p id="result-summary" class="text-sm text-slate-200 mb-4"></p>
+        <div class="grid grid-cols-3 gap-2 mb-5">
+          <div class="bg-slate-900/80 rounded-2xl p-2.5 text-center border border-slate-700/60"><div class="text-[10px] text-slate-400 font-semibold">Etäisyys keskeltä</div><div id="res-offset" class="text-sm sm:text-base font-extrabold text-sky-300 mt-0.5"></div></div>
+          <div class="bg-slate-900/80 rounded-2xl p-2.5 text-center border border-slate-700/60"><div class="text-[10px] text-slate-400 font-semibold">Laskuvauhti</div><div id="res-speed" class="text-sm sm:text-base font-extrabold text-emerald-300 mt-0.5"></div></div>
+          <div class="bg-slate-900/80 rounded-2xl p-2.5 text-center border border-slate-700/60"><div class="text-[10px] text-slate-400 font-semibold">Pisteet</div><div id="res-points" class="text-sm sm:text-base font-extrabold text-amber-300 mt-0.5"></div></div>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <button id="btn-result-retry" type="button" class="flex-1 py-3 rounded-2xl font-bold text-sm text-slate-100 bg-slate-800 hover:bg-slate-700 border border-slate-600/60 transition">Yritä uudelleen</button>
+          <button id="btn-result-next" type="button" class="flex-1 py-3 rounded-2xl font-extrabold text-sm text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 shadow-lg shadow-emerald-600/25 transition">Seuraava kenttä →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAALI 3: KIERROKSEN 3 MONIVALINTAKYSYMYS -->
+    <div id="modal-quiz" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+      <div class="modal-card glass-panel rounded-3xl max-w-lg w-full p-5 sm:p-6 border border-amber-400/50 max-h-[92vh] overflow-y-auto custom-scroll">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <span id="quiz-bonus-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-400/40">★ Tähtihaaste · Lisäpolttoaine (+30 kg)</span>
+          <span id="quiz-progress" class="text-xs font-bold text-slate-400"></span>
+        </div>
+        <h3 id="quiz-question" class="text-base sm:text-lg font-extrabold text-white leading-snug mb-4"></h3>
+        <div id="quiz-options" class="space-y-2.5 mb-4"></div>
+        <div id="quiz-feedback" class="hidden rounded-2xl p-3.5 mb-4 text-xs sm:text-sm leading-relaxed border"></div>
+        <button id="btn-quiz-continue" type="button" class="hidden w-full py-3.5 rounded-2xl font-extrabold text-base text-white bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 shadow-lg transition">Jatka lentoa</button>
+      </div>
+    </div>
+
+    <!-- MODAALI 4: KIERROKSEN LÄPÄISY & LOPPUJUHLA -->
+    <div id="modal-celebration" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+      <div class="modal-card glass-panel rounded-3xl max-w-lg w-full p-6 sm:p-7 border border-amber-400/50 text-center max-h-[92vh] overflow-y-auto custom-scroll">
+        <div id="celeb-visual" class="mb-3 flex items-center justify-center gap-3 text-4xl sm:text-5xl">🏆</div>
+        <div id="celeb-kicker" class="text-xs font-extrabold uppercase tracking-widest text-amber-300 mb-1"></div>
+        <h2 id="celeb-title" class="text-2xl sm:text-3xl font-black text-white mb-3"></h2>
+        <p id="celeb-body" class="text-sm sm:text-base text-slate-200 leading-relaxed mb-4"></p>
+        <div id="celeb-highlights" class="bg-slate-900/80 border border-slate-700/70 rounded-2xl p-4 text-left text-xs sm:text-sm text-slate-200 space-y-2 mb-5"></div>
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <button id="btn-celeb-primary" type="button" class="flex-1 py-3.5 rounded-2xl font-extrabold text-base text-white bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 shadow-lg shadow-orange-600/30 transition"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAALI 5: FAKTAT-KIRJASTO -->
+    <div id="modal-facts" class="hidden fixed inset-0 z-[55] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+      <div class="modal-card glass-panel rounded-3xl max-w-2xl w-full p-5 sm:p-6 border border-slate-600/50 max-h-[88vh] flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-3 shrink-0">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-amber-300">Fysiikan mekaniikan kirjasto</div>
+            <h2 id="facts-modal-title" class="text-xl sm:text-2xl font-black text-white"></h2>
+          </div>
+          <button id="btn-close-facts" type="button" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold flex items-center justify-center border border-slate-600/50">✕</button>
+        </div>
+        <div id="facts-tabs" class="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2 shrink-0"></div>
+        <div id="facts-list" class="space-y-2.5 overflow-y-auto custom-scroll pr-1 flex-1"></div>
+      </div>
+    </div>
+
+    <!-- MODAALI 6: LIIKKUMISEN OHJEET -->
+    <div id="modal-controls" class="hidden fixed inset-0 z-[56] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+      <div class="modal-card glass-panel rounded-3xl max-w-lg w-full p-5 sm:p-6 border border-indigo-400/40 max-h-[90vh] overflow-y-auto custom-scroll">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-indigo-300">Ohjaus ja pikanäppäimet</div>
+            <h2 class="text-xl sm:text-2xl font-black text-white">Liikkumisen ohjeet</h2>
+          </div>
+          <button id="btn-close-controls" type="button" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold flex items-center justify-center border border-slate-600/50">✕</button>
+        </div>
+
+        <div class="space-y-3 mb-5">
+          <div class="bg-slate-900/80 border border-slate-700/70 rounded-2xl p-3.5">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-sky-300 mb-1.5">Analogiatatti (oikea alakulma)</div>
+            <ul class="space-y-1.5 text-xs sm:text-sm text-slate-200 leading-relaxed">
+              <li><span class="text-orange-300 font-bold">Sisäosa (oranssi kehä):</span> hienosäätö (11 500 N) tarkkaan suuntaamiseen ja pehmeään laskeutumiseen.</li>
+              <li><span class="text-sky-300 font-bold">Ulkokehä (sininen kehä):</span> täysi teho (34 000 N) nopeaan nousuun ja kiihdytykseen.</li>
+              <li><span class="text-slate-300 font-bold">Keskiosa:</span> suuttimet pois päältä.</li>
+            </ul>
+          </div>
+
+          <div class="bg-slate-900/80 border border-slate-700/70 rounded-2xl p-3.5">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300 mb-1.5">Näppäimistö</div>
+            <ul class="space-y-1.5 text-xs sm:text-sm text-slate-200 leading-relaxed">
+              <li><span class="text-sky-300 font-bold">WASD</span> tai <span class="text-sky-300 font-bold">nuolinäppäimet:</span> suuttimet ylös, alas, vasemmalle ja oikealle (täysi teho).</li>
+              <li><span class="text-orange-300 font-bold">+ Shift pohjassa:</span> hienosäätö (11 500 N) tarkkoihin korjauksiin ja laskuun.</li>
+            </ul>
+          </div>
+
+          <div class="bg-slate-900/80 border border-slate-700/70 rounded-2xl p-3.5">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300 mb-1.5">Pikanäppäimet</div>
+            <ul class="space-y-1 text-xs sm:text-sm text-slate-200 leading-relaxed">
+              <li><span class="text-white font-bold">R:</span> aloita kenttä uudelleen.</li>
+              <li><span class="text-white font-bold">Välilyönti (Space):</span> sulje ponnahdusikkuna tai jatka lentoa.</li>
+              <li><span class="text-white font-bold">Esc:</span> sulje ohjeet, tiedot tai faktakirjasto.</li>
+            </ul>
+          </div>
+        </div>
+
+        <button id="btn-close-controls-bottom" type="button" class="w-full py-3 rounded-2xl font-extrabold text-sm sm:text-base text-white bg-gradient-to-r from-indigo-500 to-sky-600 hover:from-indigo-400 hover:to-sky-500 shadow-lg shadow-indigo-600/25 transition active:scale-[0.98]">Sulje ohjeet</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. VAKIOT, KIERROKSET JA TAIVAANKAPPALEIDEN DATA
+      // =========================================================================
+      const SAVE_KEY = 'rakettipeli_save_v1';
+
+      const FULL_THRUST = 34000;          // N — Porras 2: täysi teho
+      const FINE_THRUST = 11500;          // N — Porras 1: hienosäätö
+      const RAMP_UP_RATE = 2.0;           // porrasta/s (0,5 s per porras -> 1,0 s täyteen)
+      const RAMP_DOWN_RATE = 10.0;        // porrasta/s (0,1 s per porras -> 0,2 s nollaan)
+      const IDLE_RADIUS_THRESHOLD = 0.24; // Tatin sisin neutraalivyöhyke
+      const FINE_RADIUS_THRESHOLD = 0.62; // Tatin sisäosa = hienosäätö, ulkokehä = täysi teho
+      const FLAME_THRESHOLD = 0.04;       // Yhteinen kynnys liekeille, partikkeleille ja pintapölylle
+
+      const DRY_MASS = 1000;              // kg — kuivamassa
+      const ROCKET_VOLUME = 4.5;          // m³ — nosteen laskentaan
+      const DRAG_CDA = 2.40;              // m² — ilmanvastuskerroin * otsapinta-ala
+      const BURN_RATE_FULL = 5.0;         // kg/s täydellä 34 000 N teholla
+      const SAFE_LANDING_SPEED = 6.5;     // m/s — turvallinen maksimilaskuvauhti
+      const PAD_HALF_WIDTH = 9.0;         // m — alustan puolileveys
+      const ROCKET_HALF_H = 2.8;          // m — keskipisteestä jalkoihin
+      const ARENA_HALF_W = 165;           // m — tutkan viitepuolileveys
+      const ARENA_MAX_Y = 200;            // m — tutkan viitekorkeus
+      const FIXED_DT = 1 / 240;           // 240 Hz RK4-fysiikka-askel
+
+      const ROUND_CONFIG = {
+        1: { starsCount: 2, startFuel: 110, auxBurn: 0, quizEnabled: false },
+        2: { starsCount: 3, startFuel: 75, auxBurn: 0, quizEnabled: false },
+        3: { starsCount: 4, startFuel: 22, auxBurn: 0.7, quizEnabled: true, fuelBonus: 30 }
+      };
+
+      const DUST_COLORS = { mars: '#d97706', venus: '#b45309', moon: '#94a3b8' };
+      const NOZZLES = [[0, 0.96, 0], [0, -0.96, Math.PI], [0.96, 0, -Math.PI / 2], [-0.96, 0, Math.PI / 2]];
+      const TIP_THEMES = {
+        1: ['bg-sky-950/55 border-sky-500/35', 'text-sky-300', 'text-sky-100'],
+        2: ['bg-amber-950/50 border-amber-500/40', 'text-amber-300', 'text-amber-100'],
+        3: ['bg-rose-950/55 border-rose-500/45', 'text-rose-300', 'text-rose-100']
+      };
+
+      // Monivalintakysymykset: [kysymys, [A, B, C, D], oikeaIndeksi, selitys]
+      const PLANETS = [
+        {
+          id: 'earth', name: 'Maa', icon: '🌍', g: 9.81, rho0: 1.225, scaleHeight: 8500, padY: 0, hasGround: true,
+          dragLabel: 'Voimakas suurilla nopeuksilla',
+          sky: ['#0b2247', '#1d4ed8', '#7dd3fc'], ground: ['#15803d', '#14532d'],
+          introDesc: 'Kotiplaneettamme Maa on hyvä vertailukohta fysiikan lakien tutkimiseen. Voimakas painovoima vetää rakettia alaspäin ja ilmakehä aiheuttaa liikettä jarruttavan vastusvoiman.',
+          physicsTip: 'Täydellä teholla nouset ripeästi, ja pienemmällä hienosäädöllä (lyhyt liekki, tatin sisäosa tai Shift) laskeudut tarkasti alustalle. Seuraa, miten ilmanvastus F<sub>vastus</sub> kasvaa vauhdin mukana!',
+          physicsTipRound2: 'Toisella kierroksella polttoainetta on vähemmän (75 kg) ja kerättäviä tähtiä on kolme — hyödynnä hienosäätöä tarkkoihin korjauksiin äläkä kiihdytä turhaan liian kovaa, sillä kova ilmanvastus F<sub>vastus</sub> hukkaa polttoainetta.',
+          stars: { 1: [[-78, 88], [86, 128]], 2: [[-102, 78], [12, 148], [108, 92]], 3: [[34, 46], [112, 112], [-18, 158], [-115, 84]] },
+          facts: [
+            'Maan pinnalla putoamiskiihtyvyys on g = 9,81 m/s². Raketin paino lasketaan kaavalla G = m · g: 1 000 kg:n kuivamassalla paino on 9 810 N ja 110 kg polttoaineen kanssa noin 10 889 N.',
+            'Newtonin 2. laki (F<sub>kok</sub> = m · a) näkyy lähdössä: raketti kiihtyy ylöspäin vasta, kun työntövoima F<sub>työntö</sub> on suurempi kuin alaspäin vetävä painovoima G.',
+            'Kun raketti seisoo paikallaan alustalla, siihen vaikuttavat painovoima G alaspäin ja alustan tukivoima F<sub>tuki</sub> ylöspäin. Ne kumoavat toisensa, joten kokonaisvoima F<sub>kok</sub> = 0 N.',
+            'Maan ilmakehässä liikkuvaan rakettiin vaikuttaa väliaineen vastusvoima (ilmanvastus) F<sub>vastus</sub>. Se osoittaa aina liikesuuntaa vastaan ja kasvaa sitä suuremmaksi, mitä kovempaa raketti liikkuu.',
+            'Jos putoavan kappaleen ilmanvastus F<sub>vastus</sub> kasvaa yhtä suureksi kuin sen paino G, kokonaisvoima F<sub>kok</sub> = 0 N ja kappale jatkaa putoamista tasaisella rajavauhdilla.',
+            'Polttoaineen kuluessa raketin massa m pienenee. Siksi sama 34 000 N:n suutinteho tuottaa nousun loppupuolella suuremman kiihtyvyyden a = F<sub>kok</sub> / m.',
+            'Newtonin 3. lain (voiman ja vastavoiman lain) mukaan suuttimet työntävät kuumaa kaasua poispäin, ja kaasu työntää rakettia yhtä suurella voimalla F<sub>työntö</sub> vastakkaiseen suuntaan.',
+            'Maa ja Kuu vetävät toisiaan puoleensa täsmälleen yhtä suurilla, vastakkaissuuntaisilla gravitaatiovoimilla (Newtonin 3. laki). Maan suurempi massa vaikuttaa vain siihen, että kevyempi Kuu kiihtyy radallaan paljon enemmän kuin Maa.',
+            'Kuu pysyy kiertoradallaan sivuttaisen ratanopeutensa ja Maan gravitaatiovetovoiman ansiosta. Jos Kuun kiertoliike pysähtyisi hetkellisesti, vetovoima vetäisi sen kiihtyvään putoamisliikkeeseen kohti Maata.',
+            'Kansainvälisellä avaruusasemalla (ISS) noin 400 km korkeudella Maan vetovoima on vielä lähes 90 % maanpinnan arvosta. Astronautit leijuvat, koska he ja asema ovat yhdessä jatkuvassa vapaassa pudotuksessa Maan ympäri!',
+            'Raketin kapea, virtaviivainen muoto pienentää ilmanvastusta F<sub>vastus</sub> merkittävästi: ilma virtaa sulavasti rungon ohi, kun taas leveä ja tylppä muoto joutuu työntämään paljon enemmän ilmaa tieltään ja kuluttaisi enemmän polttoainetta.',
+            'Tähdenlennot syntyvät, kun avaruudesta saapuva meteoroidi syöksyy valtavalla vauhdilla Maan ilmakehään. Voimakas ilmanvastus ja kitka kuumentavat meteoroidin ja sen ympärillä olevan ilman hehkuvaksi valojuovaksi — ja useimmat pienet meteoroidit höyrystyvät jo korkealla taivaalla!'
+          ],
+          quiz: [
+            ['Maa ja Kuu ovat gravitaatiovuorovaikutuksessa keskenään. Millaiset ovat niiden väliset vetovoimat suuruudeltaan?', ['Maa vetää Kuuta paljon suuremmalla voimalla, koska Maan massa on suurempi.', 'Maa ja Kuu vetävät toisiaan puoleensa täsmälleen yhtä suurilla voimilla.', 'Kuu vetää Maata suuremmalla voimalla, koska Kuu liikkuu kiertoradallaan.', 'Vain Maa kohdistaa vetovoiman Kuuhun; Kuu ei vedä Maata puoleensa.'], 1, 'Newtonin 3. lain mukaan kahden kappaleen välisessä vuorovaikutuksessa voimat ovat aina yhtä suuret ja vastakkaissuuntaiset. Maan suurempi massa saa vain Maan kiihtymään paljon vähemmän kuin Kuun.'],
+            ['Mitä Kuulle tapahtuisi, jos sen kiertoliike Maan ympäri pysähtyisi hetkellisesti?', ['Kuu jäisi leijumaan paikalleen avaruuteen, koska avaruudessa ei ole ilmaa.', 'Kuu alkaisi ajautua poispäin Maasta keskipakovoiman vaikutuksesta.', 'Kuu alkaisi pudota kiihtyvällä vauhdilla suoraan kohti Maata.', 'Kuu jatkaisi matkaansa suoraviivaisesti tangentin suuntaan.'], 2, 'Maan gravitaatiovetovoima vetää Kuuta jatkuvasti kohti Maata. Ilman sivuttaista ratanopeutta tämä vetovoima saa Kuun putoamaan kiihtyvästi kohti Maata.'],
+            ['Miksi Maata kiertävällä kansainvälisellä avaruusasemalla (ISS) olevat astronautit leijuvat aseman sisällä?', ['Avaruusasema on niin kaukana, ettei Maan vetovoima enää vaikuta siellä.', 'Aseman ulkopuolella vallitseva tyhjiö kumoaa painovoiman sisätiloissa.', 'Astronautit ja avaruusasema ovat yhdessä jatkuvassa vapaassa pudotuksessa Maan ympäri.', 'Avaruusaseman moottorit tuottavat jatkuvasti painovoimaa kumoavaa nostetta.'], 2, 'ISS:n korkeudella (~400 km) Maan gravitaatio on yhä lähes 90 % maanpinnan arvosta. Astronautit kokevat näennäisen painottomuuden, koska he ja asema putoavat samalla kiihtyvyydellä kohti Maata kiertäessään sitä.'],
+            ['Raketti seisoo paikallaan Maan laskeutumisalustalla moottorit sammutettuina. Mikä väite siihen vaikuttavista voimista on oikein?', ['Rakettiin vaikuttaa vain painovoima G alaspäin.', 'Rakettiin eivät vaikuta mitkään voimat, koska se on paikallaan.', 'Painovoima G ja alustan tukivoima F<sub>tuki</sub> ovat yhtä suuret ja kumoavat toisensa.', 'Alustan tukivoima F<sub>tuki</sub> on suurempi kuin painovoima G.'], 2, 'Paikallaan olevan kappaleen kokonaisvoima on nolla (Newtonin 1. laki): alaspäin suuntautuva painovoima G ja ylöspäin suuntautuva tukivoima F<sub>tuki</sub> ovat yhtä suuret.'],
+            ['Miten rakettiin kohdistuva ilmanvastus F<sub>vastus</sub> muuttuu Maan ilmakehässä, kun raketin vauhti kaksinkertaistuu?', ['Se pysyy samana, koska raketin poikkipinta-ala ei muutu.', 'Se kaksinkertaistuu.', 'Se nelinkertaistuu.', 'Se puolittuu, koska ilma virtaa nopeammin aluksen ohi.'], 2, 'Väliaineen vastusvoima on verrannollinen vauhdin neliöön (F<sub>vastus</sub> ~ v²). Kun vauhti kasvaa 2-kertaiseksi, ilmanvastus kasvaa 2² = 4-kertaiseksi.'],
+            ['Miksi raketin kiihtyvyys kasvaa nousun aikana, vaikka ylöspäin työntävän suuttimen voima (34 000 N) pysyy vakiona?', ['Polttoaineen kuluessa raketin massa m pienenee, jolloin a = F<sub>kok</sub> / m kasvaa.', 'Maan painovoima loppuu heti raketin irrottua alustalta.', 'Suuttimesta purkautuva kaasu alkaa työntää ilmaa tehokkaammin korkeammalla.', 'Liikkuvaan rakettiin kohdistuva ilmanvastus auttaa työntämään sitä ylöspäin.'], 0, 'Newtonin 2. lain mukaan a = F<sub>kok</sub> / m. Polttoaineen palaessa raketin kokonaismassa m (ja samalla paino G) pienenee, joten sama työntövoima synnyttää suuremman kiihtyvyyden.'],
+            ['Putoavan laskuvarjohyppääjän ilmanvastus kasvaa yhtä suureksi kuin hänen painonsa G. Mitä liikkeelle tapahtuu?', ['Hyppääjä pysähtyy hetkeksi ilmaan ja alkaa nousta ylöspäin.', 'Hyppääjä jatkaa putoamista tasaisella rajavauhdilla.', 'Hyppääjän vauhti hidastuu heti nollaan.', 'Hyppääjä kiihtyy edelleen kiihtyvyydellä 9,81 m/s².'], 1, 'Kun F<sub>vastus</sub> = G, kokonaisvoima on F<sub>kok</sub> = 0 N ja kiihtyvyys a = 0 m/s². Newtonin 1. lain mukaan hyppääjä jatkaa liikettään tasaisella nopeudella (rajavauhdilla).'],
+            ['Maan pinnalla 1 000 kg:n raketin paino on G ≈ 9 810 N. Kuinka suuri ylöspäin suuntautuva työntövoima tarvitaan, jotta raketti pysyy paikallaan ilmassa leijuen?', ['Täsmälleen 0 N, koska se ei liiku.', 'Hieman yli 9 810 N, jotta se pysyy ilmassa.', 'Täsmälleen 9 810 N ylöspäin.', 'Vähintään kaksinkertainen painoon verrattuna.'], 2, 'Paikallaan leijuminen tarkoittaa, että kiihtyvyys on nolla (F<sub>kok</sub> = 0 N). Ylöspäin suuntautuvan työntövoiman on siis oltava täsmälleen yhtä suuri kuin alaspäin vetävä painovoima G.']
+          ]
+        },
+        {
+          id: 'moon', name: 'Kuu', icon: '🌕', g: 1.625, rho0: 0, scaleHeight: 1, padY: 0, hasGround: true,
+          dragLabel: 'Ei lainkaan (tyhjiö)',
+          sky: ['#02040a', '#090d1a', '#111827'], ground: ['#94a3b8', '#475569'],
+          introDesc: 'Kuun vetovoima on vain kuudesosa Maan vetovoimasta, eikä Kuulla ole ilmakehää lainkaan. Tämä muuttaa lentämistä ja jarruttamista ratkaisevasti.',
+          physicsTip: 'Kuussa F<sub>vastus</sub> = 0 N! Käytä hienosäätöä (tatin sisäosa tai Shift) tarkkaan suuntaamiseen ja pehmeään laskeutumiseen — vauhti ei hidastu itsestään tyhjiössä.',
+          physicsTipRound2: 'Toisella kierroksella polttoainetta on vähemmän (75 kg) ja tähtiä on kolme — tarkkaile polttoaineen riittävyyttä! Käytä lyhyitä hienosäätöpulsseja ja anna kapselin liukua tyhjiössä.',
+          stars: { 1: [[-92, 105], [96, 142]], 2: [[-118, 92], [8, 162], [116, 86]], 3: [[-38, 52], [-120, 138], [26, 164], [118, 88]] },
+          facts: [
+            'Kuun putoamiskiihtyvyys on vain g = 1,625 m/s² eli noin kuudesosa Maan arvosta. Raketin massa (kg) on silti sama, mutta sen paino G (N) on noin kuusi kertaa pienempi!',
+            'Kuussa ei ole kaasukehää, joten väliaineen vastusvoima on aina F<sub>vastus</sub> = 0 N. Höyhen ja lyijykuula putoavat Kuussa täsmälleen samalla kiihtyvyydellä.',
+            'Newtonin 1. lain (jatkuvuuden lain) mukaan kappale jatkaa tasaista suoraviivaista liikettä, jos kokonaisvoima on nolla. Kuussa sivuttaisliike ei hidastu itsestään lainkaan!',
+            'Koska ilmanvastusta ei ole, jokainen sivusuuntaan annettu työntö on kumottava vastakkaissuuntaisella jarrutustyönnöllä ennen laskeutumista.',
+            'Kappaleen vastustusta liiketilansa muutokselle kutsutaan hitaudeksi, ja se riippuu massasta m. Vaikka raketti painaa Kuussa vähän, sen pysäyttäminen sivusuunnassa vaatii yhtä suuren jarrutuksen kuin Maassa.',
+            'Pienen painon G ansiosta 34 000 N:n ylöspäin työntävä suutin antaa Kuussa valtavan kiihtyvyyden ylöspäin — lyhyet suutinpyrähdykset tai hienosäätöteho riittävät!',
+            'Kuussa rakettimoottori toimii tyhjiössä jopa paremmin kuin ilmakehässä, koska raketti ei tarvitse ilmaa "ponnistaakseen" — työntö perustuu Newtonin 3. lakiin.',
+            'Jos raketin moottorit sammutetaan Kuun yllä, ainoa vaikuttava voima on painovoima G. Silloin kokonaisvoima F<sub>kok</sub> = G ja kiihtyvyys on vakio 1,625 m/s² alaspäin.',
+            'Vaakasuuntainen ja pystysuuntainen liike ovat toisistaan riippumattomia: painovoima muuttaa vain pystynopeutta, ei vaakasuuntaista vauhtia.',
+            'Kuun pinnalla jarrutusmatka voi yllättää, jos raketilla on liikaa vaakasuuntaista vauhtia — ilmanvastus F<sub>vastus</sub> ei auta hidastamaan lainkaan.',
+            'Tutkimusten mukaan Kuulla oli miljardeja vuosia sitten vilkkaan tulivuoritoiminnan aikana väliaikainen kaasukehä, mutta heikon painovoiman vuoksi kaasut karkasivat avaruuteen — nykyään Kuulla ei enää ole varsinaista ilmakehää.'
+          ],
+          quiz: [
+            ['Miten raketin massa ja paino muuttuvat, kun se siirretään Maasta Kuuhun?', ['Sekä massa että paino pienenevät kuudesosaan.', 'Massa pysyy samana, mutta paino pienenee noin kuudesosaan.', 'Paino pysyy samana, mutta massa pienenee kuudesosaan.', 'Sekä massa että paino pysyvät täsmälleen samoina.'], 1, 'Massa (kg) kuvaa kappaleen ainemäärää ja pysyy samana kaikkialla. Paino G = m · g (N) riippuu taivaankappaleen putoamiskiihtyvyydestä g.'],
+            ['Astronautti pudottaa Kuun pinnalla samanaikaisesti samalta korkeudelta vasaran ja lintujen höyhenen. Kumpi osuu pintaan ensin?', ['Vasara, koska siihen vaikuttaa suurempi painovoima.', 'Höyhen, koska se on kevyempi kiihdyttää.', 'Ne osuvat Kuun pintaan täsmälleen samanaikaisesti.', 'Kumpikaan ei putoa, koska Kuussa vallitsee tyhjiö.'], 2, 'Kuussa ei ole ilmakehää eli ilmanvastus on nolla. Silloin kaikkien kappaleiden putoamiskiihtyvyys on sama (g = 1,625 m/s²) massasta riippumatta.'],
+            ['Raketti lentää Kuun yllä vaakasuunnassa vauhdilla 15 m/s ja sammuttaa kaikki moottorit. Mitä sen vaakasuuntaiselle nopeudelle tapahtuu putoamisen aikana?', ['Se hidastuu vähitellen nollaan, kun liike-energia loppuu.', 'Se pysyy täsmälleen 15 m/s:ssa, kunnes raketti osuu pintaan tai jarruttaa suuttimella.', 'Se kasvaa Kuun vetovoiman vaikutuksesta.', 'Se putoaa heti nollaan moottorien sammuessa.'], 1, 'Vaakasuunnassa rakettiin ei vaikuta mikään voima (F<sub>vastus</sub> = 0 N), joten Newtonin 1. lain mukaan vaakasuuntainen nopeus säilyy muuttumattomana. Painovoima muuttaa vain pystysuuntaista nopeutta.'],
+            ['Miksi rakettimoottori tuottaa työntövoimaa Kuun yllä, vaikka ympärillä ei ole ilmaa josta ponnistaa?', ['Moottori työntää Kuun pinnan pölyä vasten.', 'Kuumat pakokaasut työntävät rakettia vastakkaiseen suuntaan Newtonin 3. lain mukaisesti.', 'Kuun heikko painovoima vetää pakokaasuja ja työntää rakettia.', 'Rakettimoottori käyttää Kuun magneettikenttää työntövoiman synnyttämiseen.'], 1, 'Raketin toiminta perustuu Newtonin 3. lakiin (vuorovaikutukseen): raketti työntää polttokaasuja poispäin ja kaasu työntää rakettia yhtä suurella vastavoimalla toiseen suuntaan.'],
+            ['Miksi 1 000 kg:n raketin pysäyttäminen 10 m/s sivuttaisvauhdista vaatii Kuussa suuttimilta yhtä suuren jarrutusvoiman (samassa ajassa) kuin Maan tyhjiössä?', ['Koska raketin hitaus riippuu sen massasta m, joka on Kuussa sama kuin Maassa.', 'Koska suuttimien teho on Kuussa kuusi kertaa pienempi kuin Maassa.', 'Koska Kuun vetovoima jarruttaa sivuttaisliikettä eri tavalla.', 'Koska Kuussa ilmanvastus työntää rakettia eteenpäin.'], 0, 'Hitaus eli kappaleen vastustus liiketilan muutokselle riippuu vain massasta m (F = m · a), ei painosta G.'],
+            ['Raketti putoaa vapaasti Kuun pinnan yllä moottorit sammutettuina. Kuinka suuri on rakettiin vaikuttava kokonaisvoima F<sub>kok</sub>?', ['Täsmälleen 0 N, koska raketti on vapaassa pudotuksessa.', 'Yhtä suuri kuin raketin painovoima G alaspäin.', 'Yhtä suuri kuin raketin vauhti kerrottuna massalla.', 'Suurempi kuin painovoima G, koska raketti kiihtyy.'], 1, 'Vapaassa pudotuksessa tyhjiössä kappaleeseen vaikuttaa vain yksi voima: painovoima G. Siksi kokonaisvoima F<sub>kok</sub> = G ja kappale kiihtyy alaspäin kiihtyvyydellä g.'],
+            ['Astronautti potkaisee kiven vaakasuoraan liikkeeseen täysin tasaisella, kitkattomaksi ajatellulla Kuun jäätiköllä. Miten kivi liikkuu potkun jälkeen?', ['Se hidastuu nopeasti ja pysähtyy, koska potkuvoima kuluu loppuun.', 'Se jatkaa tasaista suoraviivaista liikettä vakionopeudella.', 'Se kiihtyy vähitellen yhä nopeammaksi.', 'Se pysähtyy heti, kun kenkä irtoaa kivestä.'], 1, 'Kun kitkaa ja ilmanvastusta ei ole, vaakasuuntainen kokonaisvoima on nolla. Newtonin 1. lain mukaan kivi jatkaa liikettään vakionopeudella ilman ylläpitävää voimaa.']
+          ]
+        },
+        {
+          id: 'mars', name: 'Mars', icon: '🔴', g: 3.72, rho0: 0.02, scaleHeight: 11100, padY: 0, hasGround: true,
+          dragLabel: 'Hyvin pieni (ohut kaasukehä)',
+          sky: ['#1f0c08', '#7c2d12', '#ea580c'], ground: ['#b45309', '#78350f'],
+          introDesc: 'Punaisella planeetalla painovoima on noin 38 % Maan painovoimasta. Marsilla on ohut hiilidioksidikaasukehä, jonka tiheys on alle kaksi prosenttia Maan ilmasta.',
+          physicsTip: 'Marsin ohut kaasukehä tuottaa kovassakin vauhdissa vain pienen vastusvoiman F<sub>vastus</sub>. Jarruta ajoissa ja käytä hienosäätöä tarkkaan laskuun!',
+          physicsTipRound2: 'Toisella kierroksella polttoainetta on vähemmän (75 kg) ja tähtiä on kolme — huomioi polttoaineen riittävyys tarkemmin! Vältä turhaa edestakaista korjailua ja jätä riittävästi polttoainetta laskeutumisen jarrutukseen.',
+          stars: { 1: [[88, 92], [-94, 136]], 2: [[112, 80], [-10, 154], [-114, 102]], 3: [[36, 50], [-82, 98], [108, 144], [-106, 152]] },
+          facts: [
+            'Marsin putoamiskiihtyvyys on g = 3,72 m/s², eli noin 38 % Maan arvosta. Raketti painaa selvästi vähemmän ja kiihtyy ylös Maata nopeammin.',
+            'Marsin kaasukehän tiheys on alle 2 % Maan ilmakehän tiheydestä. Siksi väliaineen vastusvoima F<sub>vastus</sub> on hyvin pieni laskeutumisnopeuksilla.',
+            'Ohuessa kaasukehässä laskuvarjot eivät yksin riitä raskaiden alusten pysäyttämiseen Marsissa — loppuvaiheessa tarvitaan jarrutusraketteja!',
+            'Voimat ovat vektorisuureita, joilla on sekä suuruus (newtoneina) että suunta. Vastakkaissuuntaiset voimat (kuten F<sub>työntö</sub> ylös ja G alas) vähennetään toisistaan kokonaisvoimaa F<sub>kok</sub> laskettaessa.',
+            'Kun työnnät analogitatilla viistosti, kokonaisvoima F<sub>kok</sub> osoittaa viistosti. Raketti kiihtyy aina täsmälleen kokonaisvoiman F<sub>kok</sub> suuntaan!',
+            'Raketin nostaminen samaan korkeuteen vaatii Marsissa vähemmän mekaanista työtä (W = F · s) ja energiaa kuin Maassa, koska painovoima G on pienempi.',
+            'Liike-energia kasvaa nopeuden neliössä: jos laskeudut Marsissa 2 kertaa liian kovaa, törmäyksessä vapautuu 4 kertaa enemmän energiaa.',
+            'Suoraan alaspäin putoavan kappaleen vauhti kasvaa Marsissa joka sekunti 3,72 m/s, kun suuttimet ovat kiinni ja ohut vastusvoima F<sub>vastus</sub> on merkityksetön.',
+            'Jos kokonaisvoima F<sub>kok</sub> osoittaa vastakkaiseen suuntaan kuin raketin liike, raketin vauhti hidastuu — liike kääntyy uuteen suuntaan vasta, kun vauhti laskee ensin nollaan.',
+            'Oikeissa Mars-laskeutumisissa (kuten Perseverance-mönkijä) käytetään ensin lämpökilven tuottamaa valtavaa vastusvoimaa F<sub>vastus</sub> suurissa nopeuksissa ja lopussa rakettimoottoreita.'
+          ],
+          quiz: [
+            ['Marsissa 1 000 kg:n rakettiin vaikuttaa alaspäin painovoima G = 3 720 N ja ylöspäin työntövoima F<sub>työntö</sub> = 34 000 N (muut voimat merkityksettömiä). Kuinka suuri on kokonaisvoima F<sub>kok</sub>?', ['37 720 N ylöspäin', '30 280 N ylöspäin', '34 000 N ylöspäin', '30 280 N alaspäin'], 1, 'Vastakkaissuuntaiset voimat vähennetään toisistaan: F<sub>kok</sub> = 34 000 N − 3 720 N = 30 280 N ylöspäin.'],
+            ['Miksi raskaiden avaruusalusten turvallinen laskeutuminen Marsiin ei onnistu pelkän laskuvarjon avulla kuten Maassa?', ['Marsin painovoima on paljon suurempi kuin Maan painovoima.', 'Marsin kaasukehä on hyvin ohut, joten laskuvarjon tuottama vastusvoima jää liian pieneksi.', 'Marsissa ei ole gravitaatiota, joka avaisi laskuvarjon.', 'Marsin lämpötila sulattaa laskuvarjon ennen laskeutumista.'], 1, 'Marsin kaasukehän tiheys on alle 2 % Maan ilmakehästä. Laskuvarjo hidastaa alusta jonkin verran, mutta pehmeään laskeutumiseen tarvitaan lopussa jarrutusraketteja.'],
+            ['Raketti putoaa Marsissa alaspäin vauhdilla 10 m/s. Lentäjä käynnistää ylöspäin työntävän suuttimen, jolloin kokonaisvoima F<sub>kok</sub> osoittaa ylöspäin. Mitä tapahtuu heti seuraavaksi?', ['Raketti kääntyy välittömästi liikkumaan ylöspäin pysähtymättä.', 'Raketin vauhti alaspäin hidastuu, kunnes se pysähtyy ja kääntyy vasta sitten ylöspäin.', 'Raketti jatkaa alaspäin vakionopeudella 10 m/s.', 'Raketti putoaa entistä nopeammin alaspäin.'], 1, 'Liikesuuntaa vastaan osoittava kokonaisvoima aiheuttaa hidastuvuuden. Raketti liikkuu yhä alaspäin hidastuen, kunnes nopeus saavuttaa nollan ja kääntyy sitten ylöspäin.'],
+            ['Raketti nostetaan 100 metrin korkeuteen ensin Maassa ja sitten Marsissa. Kummalla planeetalla nostamiseen tarvitaan enemmän mekaanista työtä (W = F · s)?', ['Marsissa, koska Marsin kaasukehä on ohuempi.', 'Maassa, koska raketin painovoima G on Maassa suurempi.', 'Yhtä paljon molemmissa, koska raketin massa ja nousumatka ovat samat.', 'Ei kummassakaan, koska painovoima tekee työn raketin puolesta.'], 1, 'Nostotyö on W = G · h. Koska Maan putoamiskiihtyvyys g on suurempi, raketin paino G on Maassa suurempi ja nostamiseen tarvitaan enemmän työtä ja energiaa.'],
+            ['Laskeutuva raketti osuu Marsin pintaan vahingossa 2 kertaa suuremmalla vauhdilla kuin edellisellä yrityksellä. Kuinka moninkertainen on sen liike-energia törmäyshetkellä?', ['Kaksinkertainen', 'Kolminkertainen', 'Nelinkertainen', 'Puolet pienempi'], 2, 'Liike-energia on verrannollinen nopeuden neliöön (E<sub>k</sub> = ½ m v²). Vauhdin kaksinkertaistuessa liike-energia ja törmäyksen rajuus nelinkertaistuvat.'],
+            ['Marsin putoamiskiihtyvyys on g = 3,72 m/s². Kuinka paljon suoraan alaspäin putoavan kappaleen vauhti kasvaa 3 sekunnissa, kun vastusvoima on merkityksetön?', ['Noin 3,7 m/s', 'Noin 7,4 m/s', 'Noin 11,2 m/s', 'Noin 29,4 m/s'], 2, 'Tasaisesti kiihtyvässä liikkeessä nopeuden muutos on Δv = g · t = 3,72 m/s² · 3 s = 11,16 m/s ≈ 11,2 m/s.'],
+            ['Mihin suuntaan raketti kiihtyy, kun Marsissa poltetaan samanaikaisesti ylöspäin ja oikealle työntäviä suuttimia?', ['Aina täsmälleen raketin liikesuuntaan.', 'Suoraan oikealle, koska painovoima kumoaa kaiken pystysuuntaisen voiman.', 'Viistosti yläoikealle, täsmälleen kokonaisvoiman F<sub>kok</sub> suuntaan.', 'Suoraan ylöspäin, koska pystysuuntainen liike hallitsee.'], 2, 'Newtonin 2. lain (F<sub>kok</sub> = m · a) mukaan kiihtyvyysvektorilla a on aina täsmälleen sama suunta kuin kappaleeseen vaikuttavalla kokonaisvoimalla F<sub>kok</sub>.']
+          ]
+        },
+        {
+          id: 'venus', name: 'Venus', icon: '🟠', g: 8.87, rho0: 65.0, scaleHeight: 15900, padY: 0, hasGround: true,
+          dragLabel: 'Valtava + merkittävä noste',
+          sky: ['#422006', '#b45309', '#f59e0b'], ground: ['#92400e', '#451a03'],
+          introDesc: 'Venuksella on äärimmäisen tiheä hiilidioksidikaasukehä — yli 50 kertaa tiheämpää kuin Maan ilma! Siksi väliaineen vastus ja noste ovat valtavia.',
+          physicsTip: 'Tiheä kaasukehä synnyttää valtavan vastusvoiman F<sub>vastus</sub>, joka rajoittaa huippunopeutta ja jarruttaa liikettä heti suuttimen sammuessa, sekä merkittävän nosteen F<sub>noste</sub>.',
+          physicsTipRound2: 'Toisella kierroksella polttoainetta on vähemmän (75 kg) ja tähtiä on kolme — polttoaineen riittävyys on Venuksessa erityisen tärkeää! Tiheä kaasukehä vastustaa liikettä voimakkaasti, joten lennä suorinta reittiä tähdeltä toiselle.',
+          stars: { 1: [[-58, 66], [64, 98]], 2: [[-72, 60], [0, 112], [74, 68]], 3: [[-24, 34], [56, 68], [72, 114], [-74, 104]] },
+          facts: [
+            'Venuksen pinnalla kaasukehän tiheys on peräti 65 kg/m³ — yli 50 kertaa tiheämpää kuin ilma Maassa! Siksi väliaineen vastusvoima F<sub>vastus</sub> on valtava.',
+            'Suuren tiheyden vuoksi Venuksen kaasukehä synnyttää rakettiin huomattavan Arkhimedeen nosteen F<sub>noste</sub> ylöspäin, mikä kannattelee rakettia yli 2 500 N:n voimalla!',
+            'Arkhimedeen lain mukaan noste F<sub>noste</sub> osoittaa aina ylöspäin painovoimaa vastaan ja on yhtä suuri kuin kappaleen syrjäyttämän väliaineen paino. Mitä tiheämpi kaasu, sitä suurempi noste.',
+            'Venuksessa putoava raketti saavuttaa pienen rajavauhdin nopeasti, koska suuri F<sub>vastus</sub> ja F<sub>noste</sub> yhdessä kumoavat painovoiman G jo melko pienessä vauhdissa.',
+            'Sivusuunnassa lentäminen kuluttaa Venuksessa paljon polttoainetta, sillä tiheä kaasukehä vastustaa liikettä voimakkaalla vastusvoimalla F<sub>vastus</sub> ja jarruttaa sen nopeasti suuttimen sammuttua.',
+            'Venuksen putoamiskiihtyvyys on g = 8,87 m/s² (noin 90 % Maan arvosta), mutta paikallaan leijuessakin vaikuttava noste F<sub>noste</sub> pienentää tarvittavaa työntövoimaa.',
+            'Kaikki väliaineet — niin nesteet kuin kaasutkin — aiheuttavat liikkuvaan kappaleeseen vastusvoiman F<sub>vastus</sub>, joka riippuu väliaineen tiheydestä sekä kappaleen muodosta, koosta ja vauhdista.',
+            'Venuksen pinnalla kaasukehän paine on 92-kertainen Maan ilmanpaineeseen verrattuna (sama kuin 900 m syvyydessä valtameressä). Paine on kohtisuora voima pinta-alaa kohden: p = F / A.',
+            'Jos sammutat suuttimet Venuksessa sivuttaisvauhdissa, suuri vastusvoima F<sub>vastus</sub> hidastaa vaakasuuntaisen liikkeen rajusti ilman jarrutussuuttimiakin.',
+            'Neuvostoliiton Venera-luotaimet laskeutuivat Venuksen pinnalle loppuvaiheen pelkän pienen ilmajarrun varassa ilman päävarjoa, koska valtava F<sub>vastus</sub> hidasti pudotuksen tarpeeksi hitaaksi!',
+            'Väliaineen vastusvoima (ilmanvastus) F<sub>vastus</sub> kasvaa rajusti nopeuden neliössä: kun vauhti kaksinkertaistuu, vastusvoima nelinkertaistuu, ja vauhdin kolminkertaistuessa se kasvaa yhdeksänkertaiseksi!'
+          ],
+          quiz: [
+            ['Miksi Venuksen kaasukehä synnyttää rakettiin yli 2 500 N:n nosteen F<sub>noste</sub>, vaikka Maassa saman raketin noste ilmassa on vain noin 50 N?', ['Venuksen putoamiskiihtyvyys on 50 kertaa suurempi kuin Maassa.', 'Venuksen kaasukehä on yli 50 kertaa tiheämpää kuin Maan ilmakehä.', 'Raketin tilavuus laajenee Venuksessa 50-kertaiseksi.', 'Venuksen kuumuus kääntää painovoiman osittain ylöspäin.'], 1, 'Arkhimedeen lain mukaan noste on F<sub>noste</sub> = ρ · V · g. Koska Venuksen kaasukehän tiheys ρ (65 kg/m³) on yli 50-kertainen Maan ilmaan verrattuna, myös noste on valtava.'],
+            ['Mihin suuntaan Arkhimedeen noste F<sub>noste</sub> vaikuttaa Venuksen kaasukehässä leijuvaan tai liikkuvaan rakettiin?', ['Aina raketin liikesuuntaa vastaan.', 'Aina suoraan ylöspäin painovoimaa vastaan.', 'Aina vaakasuuntaan tuulen mukana.', 'Vain silloin, kun raketti liikkuu alaspäin.'], 1, 'Noste johtuu väliaineen hydrostaattisen paineen kasvusta syvemmälle mentäessä, ja se osoittaa aina ylöspäin painovoiman vastakkaiseen suuntaan riippumatta liikesuunnasta.'],
+            ['Miksi sivusuuntaiset liikkeet pysähtyvät Venuksessa nopeasti heti, kun sivusuutin sammutetaan?', ['Venuksen painovoima vetää rakettia sivusuunnassa taaksepäin.', 'Tiheä kaasukehä aiheuttaa suuren, liikesuuntaa vastaan osoittavan vastusvoiman F<sub>vastus</sub>.', 'Noste F<sub>noste</sub> jarruttaa pelkästään vaakasuuntaista liikettä.', 'Raketin massa pienenee Venuksessa, jolloin liike loppuu nopeasti.'], 1, 'Tiheässä kaasukehässä vastusvoima F<sub>vastus</sub> on erittäin suuri ja vastustaa tehokkaasti kaikkea liikettä väliaineen läpi — aivan kuten vedessä liikuttaessa.'],
+            ['Miksi putoavan raketin rajavauhti on Venuksessa paljon pienempi kuin Maassa, vaikka putoamiskiihtyvyydet (g) ovat lähes yhtä suuret?', ['Koska suuri vastusvoima F<sub>vastus</sub> ja noste F<sub>noste</sub> kumoavat painovoiman G jo pienessä vauhdissa.', 'Koska Venuksen painovoima lakkaa vaikuttamasta lähellä pintaa.', 'Koska raketti menettää liike-energiansa Venuksen magneettikenttään.', 'Koska tiheä kaasukehä pienentää raketin massaa.'], 0, 'Rajavauhti saavutetaan, kun ylöspäin osoittavat voimat (F<sub>vastus</sub> + F<sub>noste</sub>) ovat yhtä suuret kuin alaspäin vetävä painovoima G. Tiheässä kaasussa tämä tasapaino syntyy jo pienessä nopeudessa.'],
+            ['Mitä tapahtuu Venuksessa raketin huippunopeudelle, kun poltat yhtä sivusuutinta jatkuvasti täydellä 34 000 N teholla?', ['Vauhti kasvaa loputtomiin, kunnes polttoaine loppuu.', 'Vauhti tasaantuu arvoon, jossa vastusvoima F<sub>vastus</sub> kasvaa yhtä suureksi kuin 34 000 N työntövoima.', 'Raketti ei liiku lainkaan, koska vastusvoima on aina suurempi kuin työntövoima.', 'Vauhti alkaa pienentyä heti ensimmäisen sekunnin jälkeen.'], 1, 'Vauhdin kasvaessa vastusvoima kasvaa nopeasti. Kun F<sub>vastus</sub> = F<sub>työntö</sub> = 34 000 N, vaakasuuntainen kokonaisvoima on nolla ja vauhti tasaantuu huippuarvoonsa.'],
+            ['Miten paine p määritellään fysiikassa (esimerkiksi Venuksen pinnan 92-kertainen kaasukehän paine)?', ['Paine on kappaleen massa jaettuna tilavuudella (m / V).', 'Paine on pinta-alaan kohdistuva kohtisuora voima jaettuna pinta-alalla (F / A).', 'Paine on kappaleen nopeus kerrottuna väliaineen tiheydellä.', 'Paine on kokonaisvoima kerrottuna matkalla (F · s).'], 1, 'Paine määritellään kaavalla p = F / A (yksikkö pascal, Pa = N/m²). Venuksen raskas kaasukehä kohdistaa jokaiseen neliömetriin valtavan puristavan voiman.'],
+            ['Venuksen kaasukehässä leijuvan 1 000 kg:n raketin paino on G = 8 870 N ja noste ylöspäin on F<sub>noste</sub> ≈ 2 590 N. Kuinka suuri työntövoima ylöspäin riittää paikallaan leijumiseen?', ['8 870 N, koska noste ei auta rakettia ilmassa.', 'Noin 11 460 N (G + F<sub>noste</sub>).', 'Noin 6 280 N (G − F<sub>noste</sub>).', 'Täsmälleen 0 N, koska noste kumoaa koko painon.'], 2, 'Tasapainossa ylöspäin osoittavien voimien summan (F<sub>työntö</sub> + F<sub>noste</sub>) on oltava yhtä suuri kuin alaspäin vetävä painovoima G: F<sub>työntö</sub> = 8 870 N − 2 590 N = 6 280 N.']
+          ]
+        },
+        {
+          id: 'space', name: 'Tyhjiö', icon: '✨', g: 0, rho0: 0, scaleHeight: 1, padY: 16, hasGround: false,
+          dragLabel: 'Ei lainkaan (syvä avaruus)',
+          sky: ['#020308', '#060918', '#0f172a'], ground: ['#1e293b', '#0f172a'],
+          introDesc: 'Tervetuloa idealisoituun syvän avaruuden tyhjiöön! Täällä ei ole painovoimaa (G = 0 N) eikä ilmanvastusta (F<sub>vastus</sub> = 0 N) — Newtonin 1. laki näkyy puhtaimmillaan.',
+          physicsTip: 'Kun suuttimet ovat kiinni, kokonaisvoima on täsmälleen F<sub>kok</sub> = 0 N! Hyödynnä hienosäätöä (tatin sisäosa tai Shift) tarkkaan liukuun ja telakoitumiseen.',
+          physicsTipRound2: 'Toisella kierroksella polttoainetta on vähemmän (75 kg) ja tähtiä on kolme — hyödynnä Newtonin 1. lakia: anna lyhyt hienosäätöpulssi, liu’u tähtien väli ilman polttoaineenkulutusta ja jarruta hallitusti.',
+          stars: { 1: [[-98, 112], [102, 138]], 2: [[-118, 94], [0, 164], [118, 88]], 3: [[42, 66], [118, 146], [-46, 164], [-118, 78]] },
+          facts: [
+            'Syvän avaruuden tyhjiössä painovoima on G = 0 N ja vastusvoima F<sub>vastus</sub> = 0 N. Tämä on täydellinen paikka havaita Newtonin 1. laki (jatkuvuuden laki) puhtaimmillaan!',
+            'Kun kaikki suuttimet ovat pois päältä tyhjiössä, kokonaisvoima on F<sub>kok</sub> = 0 N ja kiihtyvyys a = 0 m/s². Raketti pysyy paikallaan tai jatkaa tasaista suoraviivaista liikettä loputtomiin.',
+            'Vaikka raketti on tyhjiössä painoton (G = 0 N), se ei ole massaton! Sen massa on silti vähintään 1 000 kg, joten sen kiihdyttäminen ja pysäyttäminen vaativat voimaa.',
+            'Kaikki neljä suutinta ovat yhtä tehokkaita (34 000 N). Tyhjiössä alaspäin työntävä suutin on aivan yhtä tärkeä kuin ylöspäin työntävä, koska painovoima ei tuo sinua takaisin telakalle!',
+            'Jos annat tyhjiössä lyhyen työnnön oikealle, raketti saavuttaa tietyn vauhdin ja pitää sen muuttumattomana, kunnes jarrutat vastakkaissuuntaisella työnnöllä vasemmalle.',
+            'Newtonin 2. laki (F<sub>kok</sub> = m · a) näkyy tyhjiössä puhtaasti: kun täysi 34 000 N:n työntö palaa, kokonaisvoima on täsmälleen 34 000 N ja 1 000 kg:n kuivamassalla kiihtyvyys on 34 m/s².',
+            'Newtonin 3. lain vuorovaikutus näkyy tyhjiössä selvästi: jos leijuva astronautti työntää raskasta esinettä poispäin itsestään, esine työntää astronauttia yhtä suurella vastavoimalla vastakkaiseen suuntaan — samalla periaatteella toimii rakettimoottori.',
+            'Avaruustelakalle telakoituminen vaatii tarkkuutta: koska liikkuvalla massalla on hitautta ja liike-energiaa eikä ilmanvastus pehmennä liikettä, liian kova vauhti johtaa törmäykseen vaikka alus on painoton.',
+            'Todellisessa avaruudessa planeettojen ja tähtien gravitaatio ulottuu kauas, mutta kaukana taivaankappaleista vetovoima on häviävän pieni. Tässä kentässä tutkitaan idealisoitua tyhjiötä, jossa G = 0 N.',
+            'Tyhjiössä polttoainetta kannattaa säästää käyttämällä lyhyitä suutinpulsseja ja antamalla raketin liukua tasaisella vauhdilla kohti kohdetta — tasaisen liikkeen ylläpitämiseen ei tarvita lainkaan voimaa!'
+          ],
+          quiz: [
+            ['Avaruusalus liikkuu syvän avaruuden tyhjiössä (G = 0 N, F<sub>vastus</sub> = 0 N) vauhdilla 20 m/s. Kuinka suuri työntövoima tarvitaan, jotta se pitää täsmälleen 20 m/s vauhdin?', ['34 000 N liikesuuntaan.', '20 000 N liikesuuntaan (F = m · v).', 'Täsmälleen 0 N — moottorit voivat olla kokonaan kiinni.', 'Pieni vakio työntövoima, jotta vauhti ei laske.'], 2, 'Newtonin 1. lain (jatkuvuuden lain) mukaan tasaisen suoraviivaisen liikkeen ylläpitämiseen ei tarvita lainkaan voimaa. Voimaa tarvitaan vain liiketilan muuttamiseen!'],
+            ['Paikallaan tyhjiössä leijuva astronautti työntää raskasta työkalupakkia poispäin itsestään oikealle. Mitä astronautille tapahtuu?', ['Astronautti pysyy paikallaan, koska tyhjiössä ei ole tukea jota vasten ponnistaa.', 'Astronautti lähtee liikkumaan vastakkaiseen suuntaan vasemmalle.', 'Astronautti liikkuu työkalupakin mukana oikealle.', 'Astronautti heilahtaa hieman ja pysähtyy sitten paikalleen.'], 1, 'Newtonin 3. lain mukaan kun astronautti työntää työkalupakkia oikealle, pakki kohdistaa astronauttiin yhtä suuren vastavoiman vasemmalle, mikä kiihdyttää astronautin vasemmalle.'],
+            ['Raketti on tyhjiössä painoton (G = 0 N). Miksi liian kova törmäys avaruustelakkaan silti vaurioittaa alusta?', ['Koska raketilla on yhä massa (vähintään 1 000 kg), hitaus ja liike-energiaa.', 'Koska telakan pinnassa on erittäin voimakas painovoima.', 'Koska tyhjiön paine murskaa aluksen pysähdyksessä.', 'Koska suuttimien polttoaine räjähtää aina kosketuksesta.'], 0, 'Painottomuus tarkoittaa vain, että gravitaatiovoima G = 0 N. Raketilla on yhä sama massa m ja vauhdin mukana liike-energiaa, joka vapautuu törmäyksessä.'],
+            ['Tyhjiössä olevan 1 000 kg:n raketin oikealle työntävä suutin (34 000 N) kytketään päälle. Kuinka suuri on raketin kiihtyvyys?', ['3,4 m/s²', '9,81 m/s²', '34 m/s²', '0 m/s², koska tyhjiössä ei ole ilmaa.'], 2, 'Newtonin 2. lain mukaan a = F<sub>kok</sub> / m = 34 000 N / 1 000 kg = 34 m/s².'],
+            ['Raketti liukuu tyhjiössä kohti oikeaa vauhdilla 12 m/s. Lentäjä haluaa pysäyttää raketin kokonaan. Miten hänen pitää toimia?', ['Sammuttaa kaikki suuttimet ja odottaa, että vauhti hiipuu.', 'Polttaa vasemmalle työntävää suutinta (liikesuuntaa vastaan), kunnes vauhti laskee nollaan.', 'Polttaa alaspäin työntävää suutinta hidastamaan liikettä.', 'Polttaa yhtä aikaa vasemman ja oikean suuttimen kumoamaan toisensa.'], 1, 'Liikkeen pysäyttämiseksi tarvitaan liikesuuntaa vastaan osoittava jarrutusvoima, joka pysäytetään heti kun nopeus saavuttaa nollan.'],
+            ['Miksi tyhjiökentässä polttoaineen säästämisen kannalta paras tapa lentää tähdelle on käyttää lyhyitä suutinpulsseja?', ['Koska lyhyet pulssit tuottavat suuremman työntövoiman kuin pitkä poltto.', 'Koska tyhjiössä raketti liukuu tasaisella nopeudella ilman polttoaineenkulutusta pulssien välillä.', 'Koska suuttimet ylikuumenevat ja menettävät tehoa pidemmässä poltossa.', 'Koska tyhjiössä pienemmällä nopeudella on suurempi vastusvoima.'], 1, 'Kun F<sub>vastus</sub> = 0 N ja G = 0 N, alus säilyttää saavutetun vauhdin ilmaiseksi (Newtonin 1. laki). Pieni alkupulssi, vapaa liuku ja lyhyt jarrutuspulssi säästävät valtavasti polttoainetta.'],
+            ['Mitä tapahtuu kahden yhtä suuren, vastakkaissuuntaisen suuttimen (vasen 34 000 N ja oikea 34 000 N) samanaikaisesta polttamisesta tyhjiössä liikkuvassa raketissa?', ['Raketti pysähtyy välittömästi paikalleen.', 'Kokonaisvoima on 0 N, joten raketti jatkaa muuttumattomalla vauhdilla mutta kuluttaa polttoainetta.', 'Raketti alkaa pyöriä hallitsemattomasti ympäri.', 'Raketin vauhti kaksinkertaistuu.'], 1, 'Vastakkaissuuntaiset yhtä suuret voimat kumoavat toisensa (F<sub>kok</sub> = 0 N). Liiketila ei muutu lainkaan, mutta molemmat suuttimet kuluttavat polttoainetta.']
+          ]
+        }
+      ];
+
+      // =========================================================================
+      // 2. DOM-VIITTAUKSET JA PELITILA
+      // =========================================================================
+      const $ = (id) => document.getElementById(id);
+      const canvas = $('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const confettiCanvas = $('confetti-canvas');
+      const confettiCtx = confettiCanvas.getContext('2d');
+
+      const ui = {
+        roundBadge: $('round-badge'), planetNav: $('planet-nav'),
+        btnInfo: $('btn-info'), btnControls: $('btn-controls'), btnFacts: $('btn-facts'), btnRestart: $('btn-restart'),
+        btnSound: $('btn-sound'), btnForceArrow: $('btn-force-arrow'),
+        fuelText: $('hud-fuel-text'), fuelBar: $('hud-fuel-bar'), fuelUsed: $('hud-fuel-used'), fuelRate: $('hud-fuel-rate'),
+        auxNote: $('hud-aux-note'), starsHud: $('hud-stars'),
+        fG: $('hud-f-g'), fDrag: $('hud-f-drag'), fThrust: $('hud-f-thrust'),
+        rowBuoy: $('hud-row-buoy'), fBuoy: $('hud-f-buoy'), rowNormal: $('hud-row-normal'), fNormal: $('hud-f-normal'),
+        fNet: $('hud-f-net'), speed: $('hud-speed'), accel: $('hud-accel'),
+        statusDot: $('status-dot'), statusText: $('status-text'), toast: $('toast-banner'),
+        joyZone: $('joystick-zone'), joyKnob: $('joystick-knob'), joyVector: $('joystick-vector'),
+        modalIntro: $('modal-intro'), modalStarFact: $('modal-star-fact'), starFactCard: $('star-fact-card'),
+        starFactBadge: $('star-fact-badge'), starFactCount: $('star-fact-count'), starFactText: $('star-fact-text'),
+        btnCloseStarFact: $('btn-close-star-fact'), resumeLayer: $('resume-flight-layer'), btnResumeFlight: $('btn-resume-flight'),
+        modalResult: $('modal-result'), modalQuiz: $('modal-quiz'), modalCeleb: $('modal-celebration'), modalFacts: $('modal-facts'),
+        modalControls: $('modal-controls')
+      };
+
+      const ALL_MODALS = [ui.modalIntro, ui.modalStarFact, ui.resumeLayer, ui.modalResult, ui.modalQuiz, ui.modalCeleb, ui.modalFacts, ui.modalControls];
+
+      const state = {
+        round: 1, planetIndex: 0,
+        completedInRound: new Set(),
+        phase: 'intro', previousPhase: 'flying', introReturnPhase: 'flying', controlsReturnPhase: 'flying',
+        modalOpenedAt: 0, soundEnabled: true, showForceArrow: true, shiftHeld: false,
+        keys: { up: false, down: false, left: false, right: false },
+        stick: { active: false, pointerId: null, nx: 0, ny: 0, mag: 0, useFullPower: true },
+        ctrl: { tx: 0, ty: 0, ix: 0, iy: 0, thrustMag: 0, fine: false, active: false, stickEngaged: false },
+        nozzles: { up: 0, down: 0, left: 0, right: 0 },
+        rocket: {
+          x: 0, y: ROCKET_HALF_H, vx: 0, vy: 0,
+          fuel: 110, maxFuel: 110, fuelUsed: 0, fuelRate: 0,
+          gearExtension: 1, onPad: true, alive: true,
+          forces: { G: 0, drag: 0, thrust: 0, buoy: 0, normal: 0, net: 0, ax: 0, ay: 0 }
+        },
+        stars: [], particles: [], starBursts: [], confetti: [],
+        bgStars: Array.from({ length: 160 }, () => ({
+          u: Math.random(), v: Math.random(), r: 0.6 + Math.random() * 1.6,
+          a: 0.25 + Math.random() * 0.75, phase: Math.random() * Math.PI * 2
+        })),
+        camera: { x: 0, y: 26, scale: 9, initialized: false },
+        usedFactIndices: {}, usedQuizIndices: {}, discoveredFacts: {},
+        quizAnswered: false, resultSuccess: false, toastTimer: 0, outOfFuelTimer: 0,
+        celebPrimaryAction: null, hudCache: {}
+      };
+
+      let lastFrameTime = performance.now();
+      let accumulator = 0;
+      let animTime = 0;
+
+      PLANETS.forEach((p) => {
+        state.usedFactIndices[p.id] = new Set();
+        state.usedQuizIndices[p.id] = new Set();
+        state.discoveredFacts[p.id] = new Set();
+      });
+
+      // =========================================================================
+      // 3. APUFUNKTIOT, TALLENNUS (LOCALSTORAGE) JA WEB AUDIO -ÄÄNIMOOTTORI
+      // =========================================================================
+      const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+      const fmt = (n, d = 1) => Number(n).toFixed(d).replace('.', ',');
+      const fmtInt = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+      const getPlanet = () => PLANETS[state.planetIndex];
+      const getRoundCfg = () => ROUND_CONFIG[state.round];
+      const allStarsCollected = () => state.stars.every((s) => s.collected);
+      const hideAllModals = () => ALL_MODALS.forEach((m) => m.classList.add('hidden'));
+      const blurActive = () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); };
+
+      function findNextUncompletedPlanet(fromIdx = -1) {
+        for (let i = 1; i <= PLANETS.length; i++) {
+          const cand = (fromIdx + i + PLANETS.length) % PLANETS.length;
+          if (!state.completedInRound.has(cand)) return cand;
+        }
+        return 0;
+      }
+
+      const storage = {
+        save() {
+          try {
+            const packSets = (map) => Object.fromEntries(PLANETS.map((p) => [p.id, Array.from(map[p.id])]));
+            const payload = {
+              v: 1,
+              round: state.round,
+              completedInRound: Array.from(state.completedInRound),
+              discoveredFacts: packSets(state.discoveredFacts),
+              usedFactIndices: packSets(state.usedFactIndices),
+              usedQuizIndices: packSets(state.usedQuizIndices),
+              soundEnabled: state.soundEnabled,
+              showForceArrow: state.showForceArrow
+            };
+            window.localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+            return true;
+          } catch (_) {
+            return false;
+          }
+        },
+        load() {
+          try {
+            const raw = window.localStorage.getItem(SAVE_KEY);
+            if (!raw) return null;
+            const data = JSON.parse(raw);
+            if (!data || typeof data !== 'object') return null;
+
+            state.round = [1, 2, 3].includes(data.round) ? data.round : 1;
+            state.completedInRound = new Set(
+              Array.isArray(data.completedInRound)
+                ? data.completedInRound.filter((i) => Number.isInteger(i) && i >= 0 && i < PLANETS.length)
+                : []
+            );
+
+            const restoreSets = (target, source, maxKey) => {
+              if (!source || typeof source !== 'object') return;
+              PLANETS.forEach((p) => {
+                const maxLen = p[maxKey].length;
+                const arr = Array.isArray(source[p.id]) ? source[p.id] : [];
+                target[p.id] = new Set(arr.filter((i) => Number.isInteger(i) && i >= 0 && i < maxLen));
+              });
+            };
+            restoreSets(state.discoveredFacts, data.discoveredFacts, 'facts');
+            restoreSets(state.usedFactIndices, data.usedFactIndices, 'facts');
+            restoreSets(state.usedQuizIndices, data.usedQuizIndices, 'quiz');
+
+            if (typeof data.soundEnabled === 'boolean') state.soundEnabled = data.soundEnabled;
+            if (typeof data.showForceArrow === 'boolean') state.showForceArrow = data.showForceArrow;
+
+            // Jos edellinen kierros oli jo täysin läpäisty ennen sulkemista, siirrytään eteenpäin
+            if (state.completedInRound.size >= PLANETS.length) {
+              state.round = state.round < 3 ? state.round + 1 : 1;
+              state.completedInRound.clear();
+              this.save();
+            }
+
+            return findNextUncompletedPlanet(-1);
+          } catch (_) {
+            return null;
+          }
+        }
+      };
+
+      function syncToggleButtons() {
+        ui.btnSound.textContent = state.soundEnabled ? 'Äänet: ON' : 'Äänet: OFF';
+        ui.btnSound.classList.toggle('text-emerald-300', state.soundEnabled);
+        ui.btnSound.classList.toggle('text-slate-400', !state.soundEnabled);
+
+        ui.btnForceArrow.textContent = state.showForceArrow ? 'Voimanuoli: ON' : 'Voimanuoli: OFF';
+        ui.btnForceArrow.classList.toggle('text-yellow-300', state.showForceArrow);
+        ui.btnForceArrow.classList.toggle('text-slate-400', !state.showForceArrow);
+      }
+
+      function pauseForModal(phase, clearOthers = false) {
+        blurActive();
+        releaseAllInputs();
+        audio.updateThruster(0);
+        if (clearOthers) hideAllModals();
+        state.phase = phase;
+        state.modalOpenedAt = performance.now();
+      }
+
+      function resumeFlying() {
+        blurActive();
+        state.phase = 'flying';
+        lastFrameTime = performance.now();
+      }
+
+      function closeOverlayModal(modalEl, returnPhase) {
+        modalEl.classList.add('hidden');
+        if (returnPhase === 'flying') {
+          resumeFlying();
+        } else {
+          blurActive();
+          state.phase = returnPhase || 'flying';
+          state.modalOpenedAt = performance.now();
+          lastFrameTime = performance.now();
+        }
+      }
+
+      function setText(key, el, text) {
+        if (state.hudCache[key] !== text) {
+          state.hudCache[key] = text;
+          el.textContent = text;
+        }
+      }
+
+      function pickUnique(list, usedSet) {
+        if (usedSet.size >= list.length) usedSet.clear();
+        const available = [];
+        for (let i = 0; i < list.length; i++) if (!usedSet.has(i)) available.push(i);
+        const index = available[Math.floor(Math.random() * available.length)];
+        usedSet.add(index);
+        return { index, item: list[index] };
+      }
+
+      function showToast(msg, duration = 2.6) {
+        ui.toast.textContent = msg;
+        ui.toast.classList.remove('hidden');
+        state.toastTimer = duration;
+      }
+
+      const audio = {
+        ctx: null, noiseGain: null, noiseFilter: null, lastLevel: -1,
+        init() {
+          if (this.ctx) {
+            if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            return;
+          }
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            this.ctx = new AC();
+            const len = this.ctx.sampleRate * 2;
+            const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+            this.noiseFilter = this.ctx.createBiquadFilter();
+            this.noiseFilter.type = 'lowpass';
+            this.noiseFilter.frequency.value = 340;
+            this.noiseGain = this.ctx.createGain();
+            this.noiseGain.gain.value = 0;
+            src.connect(this.noiseFilter).connect(this.noiseGain).connect(this.ctx.destination);
+            src.start();
+          } catch (_) {}
+        },
+        updateThruster(thrustRatio) {
+          if (!this.ctx || !this.noiseGain) return;
+          const level = state.soundEnabled && state.phase === 'flying' ? clamp(thrustRatio, 0, 1) : 0;
+          if (Math.abs(level - this.lastLevel) < 0.02) return;
+          this.lastLevel = level;
+          const now = this.ctx.currentTime;
+          this.noiseGain.gain.setTargetAtTime(level > 0.02 ? 0.045 + level * 0.105 : 0, now, 0.04);
+          this.noiseFilter.frequency.setTargetAtTime(240 + level * 260, now, 0.05);
+        },
+        tone(freq, dur, type = 'sine', vol = 0.12, delay = 0) {
+          if (!state.soundEnabled) return;
+          this.init();
+          if (!this.ctx) return;
+          try {
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+            osc.connect(gain).connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + dur + 0.02);
+          } catch (_) {}
+        },
+        playStar() { this.tone(660, 0.16, 'triangle', 0.13, 0); this.tone(880, 0.18, 'triangle', 0.13, 0.07); this.tone(1320, 0.28, 'sine', 0.12, 0.14); },
+        playSuccess() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.13, i * 0.09)); },
+        playCrash() { this.tone(140, 0.35, 'sawtooth', 0.16, 0); this.tone(72, 0.45, 'square', 0.13, 0.06); },
+        playWrong() { this.tone(240, 0.2, 'sawtooth', 0.11, 0); this.tone(185, 0.28, 'sawtooth', 0.11, 0.12); },
+        playFanfare() { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.14, i * 0.08)); }
+      };
+
+      // =========================================================================
+      // 4. KOORDINAATTI- JA KAMERAJÄRJESTELMÄ
+      // =========================================================================
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+      let dpr = 1;
+
+      function resizeCanvas() {
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = confettiCanvas.width = Math.round(viewW * dpr);
+        canvas.height = confettiCanvas.height = Math.round(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (state.phase === 'resume-wait') clampResumeButton();
+      }
+
+      function clampResumeButton(rect) {
+        const btn = ui.btnResumeFlight;
+        const r = rect || btn.getBoundingClientRect();
+        const w = Math.max(160, r.width || 280);
+        const h = Math.max(48, r.height || 52);
+        btn.style.left = `${clamp(r.left, 12, Math.max(12, viewW - w - 12))}px`;
+        btn.style.top = `${clamp(r.top, 12, Math.max(12, viewH - h - 12))}px`;
+        btn.style.width = `${w}px`;
+        btn.style.height = `${h}px`;
+      }
+
+      const toScreenX = (wx) => viewW * 0.5 + (wx - state.camera.x) * state.camera.scale;
+      const toScreenY = (wy) => viewH * 0.56 - (wy - state.camera.y) * state.camera.scale;
+
+      function updateCamera(dt, instant = false) {
+        const r = state.rocket;
+        const p = getPlanet();
+        const speed = Math.hypot(r.vx, r.vy);
+        const baseScale = clamp(Math.min(viewW, viewH) / 78, 5.2, 10.5);
+        const targetScale = baseScale * clamp(1 - speed * 0.008 - Math.max(0, r.y - 30) * 0.0014, 0.56, 1.0);
+
+        const targetX = r.x + clamp(r.vx * 0.72, -32, 32);
+        const rawY = r.y + 8 + clamp(r.vy * 0.55, -24, 24);
+        const minGroundY = Math.max(-6, (viewH * 0.44) / targetScale - 22);
+        const targetY = p.hasGround ? Math.max(minGroundY, rawY) : rawY;
+
+        if (instant || !state.camera.initialized) {
+          Object.assign(state.camera, { x: targetX, y: targetY, scale: targetScale, initialized: true });
+        } else {
+          const alpha = 1 - Math.exp(-5.5 * dt);
+          state.camera.x += (targetX - state.camera.x) * alpha;
+          state.camera.y += (targetY - state.camera.y) * alpha;
+          state.camera.scale += (targetScale - state.camera.scale) * (1 - Math.exp(-3.5 * dt));
+        }
+      }
+
+      // =========================================================================
+      // 5. OHJAUSVEKTORI JA ANALOGIATATTI (2 TEHOPORRASTA)
+      // =========================================================================
+      function rampToward(cur, target, dt) {
+        if (dt <= 0) return cur;
+        const step = (target > cur ? RAMP_UP_RATE : RAMP_DOWN_RATE) * dt;
+        return Math.abs(target - cur) <= step ? target : cur + Math.sign(target - cur) * step;
+      }
+
+      function stageToThrust(stage) {
+        if (stage <= 0) return 0;
+        return stage <= 1 ? stage * FINE_THRUST : FINE_THRUST + (stage - 1) * (FULL_THRUST - FINE_THRUST);
+      }
+
+      function computeControlVector(dt = 0) {
+        let reqX = 0, reqY = 0;
+        const stickEngaged = state.stick.active && state.stick.mag >= IDLE_RADIUS_THRESHOLD;
+
+        if (stickEngaged) {
+          const ang = Math.atan2(state.stick.ny, state.stick.nx);
+          const c = Math.cos(ang);
+          const s = Math.sin(ang);
+          const norm = Math.max(Math.abs(c), Math.abs(s));
+          reqX = c / norm;
+          reqY = s / norm;
+        } else if (!state.stick.active) {
+          reqX = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+          reqY = (state.keys.up ? 1 : 0) - (state.keys.down ? 1 : 0);
+        }
+
+        const fine = state.stick.active ? (!state.stick.useFullPower || state.shiftHeld) : state.shiftHeld;
+        const maxStage = fine ? 1 : 2;
+        const n = state.nozzles;
+
+        n.right = rampToward(n.right, Math.max(0, reqX) * maxStage, dt);
+        n.left  = rampToward(n.left,  Math.max(0, -reqX) * maxStage, dt);
+        n.up    = rampToward(n.up,    Math.max(0, reqY) * maxStage, dt);
+        n.down  = rampToward(n.down,  Math.max(0, -reqY) * maxStage, dt);
+
+        const tx = stageToThrust(n.right) - stageToThrust(n.left);
+        const ty = stageToThrust(n.up) - stageToThrust(n.down);
+        const thrustMag = Math.hypot(tx, ty);
+        const ix = (n.right - n.left) * 0.5;
+        const iy = (n.up - n.down) * 0.5;
+        const active = n.up > 0 || n.down > 0 || n.left > 0 || n.right > 0;
+
+        return Object.assign(state.ctrl, { tx, ty, ix, iy, thrustMag, fine, active, stickEngaged });
+      }
+
+      function syncControlIndicators(ctrl) {
+        if (state.hudCache.stageFine !== ctrl.fine) {
+          state.hudCache.stageFine = ctrl.fine;
+          ui.joyKnob.classList.toggle('fine', ctrl.fine);
+        }
+        const joyMode = ctrl.stickEngaged ? (ctrl.fine ? 'fine' : 'full') : 'rest';
+        if (state.hudCache.joyMode !== joyMode) {
+          state.hudCache.joyMode = joyMode;
+          ui.joyZone.classList.toggle('engaged-fine', joyMode === 'fine');
+          ui.joyZone.classList.toggle('engaged-full', joyMode === 'full');
+        }
+        if (state.stick.active && state.stick.mag > 0.05) {
+          ui.joyVector.setAttribute('x2', (50 + state.stick.nx * 36).toFixed(1));
+          ui.joyVector.setAttribute('y2', (50 - state.stick.ny * 36).toFixed(1));
+          ui.joyVector.setAttribute('stroke', ctrl.fine ? 'rgba(251, 146, 60, 0.92)' : 'rgba(56, 189, 248, 0.92)');
+          ui.joyVector.setAttribute('opacity', ctrl.stickEngaged ? '1' : '0.4');
+        } else {
+          ui.joyVector.setAttribute('opacity', '0');
+        }
+      }
+
+      function updateStickFromClient(clientX, clientY) {
+        const rect = ui.joyZone.getBoundingClientRect();
+        const maxTravel = rect.width * 0.36;
+        const dx = clientX - (rect.left + rect.width * 0.5);
+        const dy = clientY - (rect.top + rect.height * 0.5);
+        const dist = Math.hypot(dx, dy);
+        const clampedDist = Math.min(dist, maxTravel);
+        const mag = maxTravel > 0 ? clampedDist / maxTravel : 0;
+        const ang = dist > 0.001 ? Math.atan2(dy, dx) : 0;
+
+        state.stick.nx = mag > 0.02 ? Math.cos(ang) * mag : 0;
+        state.stick.ny = mag > 0.02 ? -Math.sin(ang) * mag : 0;
+        state.stick.mag = mag;
+        state.stick.useFullPower = mag >= FINE_RADIUS_THRESHOLD;
+        ui.joyKnob.style.transform = `translate3d(${(Math.cos(ang) * clampedDist).toFixed(1)}px, ${(Math.sin(ang) * clampedDist).toFixed(1)}px, 0)`;
+      }
+
+      function resetStick() {
+        Object.assign(state.stick, { active: false, pointerId: null, nx: 0, ny: 0, mag: 0, useFullPower: true });
+        ui.joyKnob.style.transform = 'translate3d(0px, 0px, 0)';
+        ui.joyVector.setAttribute('opacity', '0');
+      }
+
+      // =========================================================================
+      // 6. 240 HZ RK4-FYSIIKKAMOOTTORI (ZERO-GC)
+      // =========================================================================
+      const derivs = Array.from({ length: 4 }, () => ({ dx: 0, dy: 0, dvx: 0, dvy: 0 }));
+
+      function computeAirDensity(planet, y) {
+        return planet.rho0 > 0 ? planet.rho0 * Math.exp(-Math.max(0, y - planet.padY) / planet.scaleHeight) : 0;
+      }
+
+      function evalDerivatives(out, y, vx, vy, mass, thrustX, thrustY, planet) {
+        let dragX = 0, dragY = 0, buoyY = 0;
+        if (planet.rho0 > 0) {
+          const rho = computeAirDensity(planet, y);
+          buoyY = rho * ROCKET_VOLUME * planet.g;
+          const v = Math.hypot(vx, vy);
+          if (v > 1e-6) {
+            const dc = 0.5 * rho * DRAG_CDA * v;
+            dragX = -dc * vx;
+            dragY = -dc * vy;
+          }
+        }
+        out.dx = vx;
+        out.dy = vy;
+        out.dvx = (thrustX + dragX) / mass;
+        out.dvy = (thrustY + dragY + buoyY - mass * planet.g) / mass;
+      }
+
+      function stepPhysics(dt, ctrl) {
+        const r = state.rocket;
+        if (!r.alive) return;
+        const p = getPlanet();
+        const cfg = getRoundCfg();
+
+        const hasThrust = r.fuel > 0 && ctrl.active;
+        const tx = hasThrust ? ctrl.tx : 0;
+        const ty = hasThrust ? ctrl.ty : 0;
+        const thrustMag = hasThrust ? ctrl.thrustMag : 0;
+
+        const burnRate = ((Math.abs(tx) + Math.abs(ty)) / FULL_THRUST) * BURN_RATE_FULL + (!r.onPad && cfg.auxBurn > 0 && r.fuel > 0 ? cfg.auxBurn : 0);
+        r.fuelRate = burnRate;
+        if (burnRate > 0) {
+          const consumed = Math.min(r.fuel, burnRate * dt);
+          r.fuel -= consumed;
+          r.fuelUsed += consumed;
+          if (r.fuel <= 0.0001) {
+            r.fuel = 0;
+            showToast('Polttoaine loppui!', 3.0);
+          }
+        }
+        if (r.fuel > 0) state.outOfFuelTimer = 0;
+
+        const mass = DRY_MASS + r.fuel;
+        const rho = computeAirDensity(p, r.y);
+        const G = mass * p.g;
+        const buoy = rho * ROCKET_VOLUME * p.g;
+
+        if (r.onPad) {
+          const wantsTakeoff = p.g > 0 ? (ty + buoy - G > 5) : (thrustMag > 0 && (ty > 100 || (ty >= -100 && Math.abs(tx) > 100)));
+          if (!wantsTakeoff) {
+            r.vx = r.vy = 0;
+            r.y = p.padY + ROCKET_HALF_H;
+            Object.assign(r.forces, { G, drag: 0, thrust: thrustMag, buoy, normal: Math.max(0, G - buoy - ty), net: 0, ax: 0, ay: 0 });
+            if (r.fuel <= 0 && !allStarsCollected()) {
+              r.alive = false;
+              audio.updateThruster(0);
+              openResultModal(false, 'Polttoaine loppui ennen tähtien keräämistä!', 'Raketti ei pysty enää nousemaan alustalta ilman polttoainetta.', Math.abs(r.x), 0);
+            }
+            return;
+          }
+          r.onPad = false;
+          r.y = p.padY + ROCKET_HALF_H + 0.05;
+        }
+
+        // 4. kertaluvun Runge-Kutta (RK4)
+        const [k1, k2, k3, k4] = derivs;
+        const halfDt = dt * 0.5;
+        evalDerivatives(k1, r.y, r.vx, r.vy, mass, tx, ty, p);
+        evalDerivatives(k2, r.y + halfDt * k1.dy, r.vx + halfDt * k1.dvx, r.vy + halfDt * k1.dvy, mass, tx, ty, p);
+        evalDerivatives(k3, r.y + halfDt * k2.dy, r.vx + halfDt * k2.dvx, r.vy + halfDt * k2.dvy, mass, tx, ty, p);
+        evalDerivatives(k4, r.y + dt * k3.dy, r.vx + dt * k3.dvx, r.vy + dt * k3.dvy, mass, tx, ty, p);
+
+        const prevY = r.y;
+        r.x += (dt / 6) * (k1.dx + 2 * k2.dx + 2 * k3.dx + k4.dx);
+        r.y += (dt / 6) * (k1.dy + 2 * k2.dy + 2 * k3.dy + k4.dy);
+        r.vx += (dt / 6) * (k1.dvx + 2 * k2.dvx + 2 * k3.dvx + k4.dvx);
+        r.vy += (dt / 6) * (k1.dvy + 2 * k2.dvy + 2 * k3.dvy + k4.dvy);
+
+        // Voimaerittely HUD:iin
+        const speed = Math.hypot(r.vx, r.vy);
+        const dc = (rho > 0 && speed > 1e-6) ? 0.5 * rho * DRAG_CDA * speed : 0;
+        const dragX = -dc * r.vx;
+        const dragY = -dc * r.vy;
+        const netX = tx + dragX;
+        const netY = ty + dragY + buoy - G;
+        Object.assign(r.forces, {
+          G, drag: Math.hypot(dragX, dragY), thrust: thrustMag, buoy, normal: 0,
+          net: Math.hypot(netX, netY), ax: netX / mass, ay: netY / mass
+        });
+
+        // Tähtien keräys
+        for (let i = 0; i < state.stars.length; i++) {
+          const s = state.stars[i];
+          if (!s.collected && Math.hypot(r.x - s.x, r.y - s.y) < 5.6) {
+            collectStar(s);
+            return;
+          }
+        }
+
+        // Kosketus pintaan tai avaruustelakkaan
+        const footY = r.y - ROCKET_HALF_H;
+        const overPad = Math.abs(r.x) <= PAD_HALF_WIDTH;
+        if (p.hasGround) {
+          if (footY <= p.padY) {
+            r.y = p.padY + ROCKET_HALF_H;
+            handleSurfaceContact(overPad, speed);
+          }
+        } else if (overPad && prevY - ROCKET_HALF_H >= p.padY - 0.8 && footY <= p.padY && r.vy < 0) {
+          r.y = p.padY + ROCKET_HALF_H;
+          handleSurfaceContact(true, speed);
+        } else if (r.fuel <= 0 && (state.outOfFuelTimer += dt) > 4.0) {
+          r.alive = false;
+          audio.updateThruster(0);
+          openResultModal(false, 'Polttoaine loppui syvässä avaruudessa!', 'Ilman polttoainetta suuttimet eivät pysty muuttamaan aluksen liiketilaa tyhjiössä.', Math.abs(r.x), speed);
+        }
+      }
+
+      function handleSurfaceContact(onPad, impactSpeed) {
+        const r = state.rocket;
+        const safe = impactSpeed <= SAFE_LANDING_SPEED;
+
+        if (!safe || !onPad) {
+          r.alive = false;
+          r.vx = r.vy = 0;
+          audio.updateThruster(0);
+          audio.playCrash();
+          spawnBurst(r.x, r.y, 55, 5, 39, 0.5, 1.1, 3, 9, ['#fef08a', '#f97316', '#ef4444']);
+          openResultModal(
+            false,
+            !safe ? 'Liian kova törmäys!' : 'Laskeuduit alustan ulkopuolelle!',
+            !safe
+              ? `Laskuvauhti oli ${fmt(impactSpeed)} m/s, kun turvallinen maksimi on ${fmt(SAFE_LANDING_SPEED)} m/s. Jarruta suuttimilla ajoissa ennen alustaa.`
+              : 'Kivikkoinen maasto vaurioitti laskeutumisjalkoja. Laskeudu vihreälle laskeutumisalustalle.',
+            Math.abs(r.x), impactSpeed
+          );
+          return;
+        }
+
+        r.vx = r.vy = 0;
+        r.onPad = true;
+        audio.updateThruster(0);
+
+        if (!allStarsCollected()) {
+          if (r.fuel <= 0) {
+            r.alive = false;
+            openResultModal(false, 'Polttoaine loppui ennen tähtien keräämistä!', 'Laskeuduit pehmeästi, mutta polttoaine ei enää riitä puuttuvien tähtien hakemiseen.', Math.abs(r.x), impactSpeed);
+            return;
+          }
+          const left = state.stars.filter((s) => !s.collected).length;
+          showToast(`Hieno lasku! Kerää vielä ${left} ${left === 1 ? 'tähti' : 'tähteä'} ennen lopullista laskeutumista.`, 3.2);
+          return;
+        }
+
+        const offset = Math.abs(r.x);
+        const points = Math.max(100, Math.round(1000 - offset * 45 - impactSpeed * 55 + r.fuel * 2));
+        audio.playSuccess();
+        state.completedInRound.add(state.planetIndex);
+        const saved = storage.save();
+        renderPlanetNav();
+        openResultModal(true, `${getPlanet().name} läpäisty!`, 'Kaikki tähdet kerätty ja turvallinen laskeutuminen onnistui tarkasti alustalle.', offset, impactSpeed, points, saved);
+      }
+
+      // =========================================================================
+      // 7. TÄHDEN KERÄYS: KIERROKSET 1–2 FAKTAT & KIERROS 3 KYSYMYS
+      // =========================================================================
+      function collectStar(star) {
+        star.collected = true;
+        const sx = toScreenX(star.x);
+        const sy = toScreenY(star.y);
+        audio.playStar();
+        spawnBurst(star.x, star.y, 28, 8, 28, 0.45, 0.8, 2.5, 6, ['#fde047', '#38bdf8']);
+        state.starBursts.push({ x: star.x, y: star.y, life: 0, maxLife: 0.55 });
+        renderStarsHud();
+        updateStatusBar();
+
+        if (getRoundCfg().quizEnabled) openQuizModal();
+        else openStarFactModal(sx, sy);
+      }
+
+      function openStarFactModal(screenX, screenY) {
+        pauseForModal('star-fact');
+        const p = getPlanet();
+        const picked = pickUnique(p.facts, state.usedFactIndices[p.id]);
+        state.discoveredFacts[p.id].add(picked.index);
+        updateFactsButtonVisibility();
+
+        const collectedCount = state.stars.filter((s) => s.collected).length;
+        ui.starFactBadge.textContent = `★ Fysiikkafakta · ${p.name}`;
+        ui.starFactCount.textContent = `${collectedCount}/${state.stars.length} ★`;
+        ui.starFactText.innerHTML = picked.item;
+
+        ui.starFactCard.style.setProperty('--origin-x', `${clamp(screenX - viewW * 0.5, -viewW * 0.45, viewW * 0.45).toFixed(1)}px`);
+        ui.starFactCard.style.setProperty('--origin-y', `${clamp(screenY - viewH * 0.5, -viewH * 0.45, viewH * 0.45).toFixed(1)}px`);
+
+        ui.modalStarFact.classList.remove('hidden');
+        ui.starFactCard.classList.remove('star-grow-in');
+        void ui.starFactCard.offsetWidth;
+        ui.starFactCard.classList.add('star-grow-in');
+      }
+
+      function closeStarFactToResume() {
+        if (state.phase !== 'star-fact') return;
+        ui.starFactCard.classList.remove('star-grow-in');
+        const rect = ui.btnCloseStarFact.getBoundingClientRect();
+        ui.modalStarFact.classList.add('hidden');
+
+        state.phase = 'resume-wait';
+        state.modalOpenedAt = performance.now();
+        clampResumeButton(rect);
+
+        ui.resumeLayer.classList.remove('hidden');
+        ui.btnResumeFlight.classList.remove('resume-pop');
+        void ui.btnResumeFlight.offsetWidth;
+        ui.btnResumeFlight.classList.add('resume-pop');
+      }
+
+      function resumeFlightFromStarFact() {
+        if (state.phase !== 'resume-wait') return;
+        ui.resumeLayer.classList.add('hidden');
+        resumeFlying();
+        updateStatusBar();
+      }
+
+      // =========================================================================
+      // 8. MODAALIT: INTRO, QUIZ, TULOS, JUHLA JA FAKTAKIRJASTO
+      // =========================================================================
+      function openIntroModal(isLevelStart = true) {
+        if (!isLevelStart && state.phase === 'intro') return;
+        state.introReturnPhase = isLevelStart ? 'flying' : state.phase;
+        pauseForModal('intro', isLevelStart);
+        $('btn-start-flight').textContent = isLevelStart ? 'Aloita lento' : (state.introReturnPhase === 'flying' ? 'Jatka lentoa' : 'Sulje tiedot');
+
+        const p = getPlanet();
+        const cfg = getRoundCfg();
+        const startMass = DRY_MASS + cfg.startFuel;
+        $('intro-subtitle').textContent = `Kierros ${state.round}/3 · Kenttätiedote`;
+        $('intro-title').textContent = p.name;
+        $('intro-icon').textContent = p.icon;
+        $('intro-desc').textContent = p.introDesc;
+
+        const introStarsEl = $('intro-stars');
+        introStarsEl.innerHTML = Array(cfg.starsCount).fill('<span class="inline-block mr-1 drop-shadow-[0_0_6px_rgba(250,204,21,0.75)]">★</span>').join('');
+        introStarsEl.setAttribute('aria-label', `${cfg.starsCount} tähteä`);
+
+        $('intro-fuel').textContent = cfg.quizEnabled ? `${cfg.startFuel} kg (+${cfg.fuelBonus} kg/★)` : `${cfg.startFuel} kg`;
+        $('intro-g').textContent = `${fmt(p.g, p.g === 1.625 ? 3 : 2)} m/s²`;
+        $('intro-mass').textContent = `${fmtInt(startMass)} kg`;
+        $('intro-rho').textContent = `${fmt(p.rho0, p.rho0 < 1 && p.rho0 > 0 ? 2 : p.rho0 > 10 ? 1 : 3)} kg/m³`;
+        $('intro-weight').textContent = `${fmtInt(startMass * p.g)} N`;
+        $('intro-drag-level').textContent = p.dragLabel;
+
+        const [boxCol, headCol, txtCol] = TIP_THEMES[state.round];
+        $('intro-tip-box').className = `${boxCol} border rounded-2xl p-3 flex-1`;
+        $('intro-tip-heading').className = `text-[16px] font-extrabold uppercase tracking-wider ${headCol} mb-1`;
+        const tipText = $('intro-physics-tip');
+        tipText.className = `text-[16px] sm:text-[18px] ${txtCol} leading-relaxed`;
+        tipText.innerHTML = state.round === 1 ? p.physicsTip
+          : state.round === 2 ? p.physicsTipRound2
+          : `Kolmannella kierroksella lähtöpolttoaine on erittäin niukka (${cfg.startFuel} kg) ja vakautusjärjestelmä kuluttaa jatkuvasti ${fmt(cfg.auxBurn)} kg/s. <strong>Yritä todella vastata tähtien fysiikkakysymyksiin oikein</strong> — jokainen oikea vastaus antaa elintärkeät <strong>+${cfg.fuelBonus} kg</strong> lisäpolttoainetta, jotta pääset turvallisesti laskeutumisalustalle!`;
+
+        ui.modalIntro.classList.remove('hidden');
+      }
+
+      function openQuizModal() {
+        pauseForModal('quiz');
+        state.quizAnswered = false;
+
+        const p = getPlanet();
+        const [questionText, options, correctIdx, explanation] = pickUnique(p.quiz, state.usedQuizIndices[p.id]).item;
+        const collected = state.stars.filter((s) => s.collected).length;
+
+        $('quiz-bonus-badge').textContent = `★ Tähtihaaste · Lisäpolttoaine (+${ROUND_CONFIG[3].fuelBonus} kg)`;
+        $('quiz-progress').textContent = `Tähti ${collected}/${state.stars.length}`;
+        $('quiz-question').innerHTML = questionText;
+
+        const optContainer = $('quiz-options');
+        const feedback = $('quiz-feedback');
+        const btnCont = $('btn-quiz-continue');
+        optContainer.innerHTML = '';
+        feedback.classList.add('hidden');
+        btnCont.classList.add('hidden');
+
+        options.forEach((optText, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'quiz-option w-full p-3 rounded-2xl bg-slate-900/80 border border-slate-700/70 text-xs sm:text-sm font-semibold text-slate-100 flex items-start gap-2.5';
+          btn.innerHTML = `<span class="w-6 h-6 rounded-lg bg-slate-800 border border-slate-600/60 flex items-center justify-center text-xs font-extrabold text-sky-300 shrink-0">${'ABCD'[idx]}</span><span>${optText}</span>`;
+          btn.addEventListener('click', () => {
+            if (state.quizAnswered) return;
+            state.quizAnswered = true;
+            state.modalOpenedAt = performance.now();
+            optContainer.querySelectorAll('button').forEach((b, bi) => {
+              b.disabled = true;
+              if (bi === correctIdx) b.classList.add('correct');
+              else if (bi === idx) b.classList.add('wrong');
+            });
+
+            const ok = idx === correctIdx;
+            if (ok) {
+              state.rocket.fuel = Math.min(state.rocket.maxFuel, state.rocket.fuel + ROUND_CONFIG[3].fuelBonus);
+              state.outOfFuelTimer = 0;
+              updateHud();
+              audio.playSuccess();
+            } else {
+              audio.playWrong();
+            }
+            feedback.className = `rounded-2xl p-3.5 mb-4 text-xs sm:text-sm leading-relaxed border ${ok ? 'bg-emerald-950/70 border-emerald-500/50 text-emerald-100' : 'bg-rose-950/70 border-rose-500/50 text-rose-100'}`;
+            feedback.innerHTML = `<div class="font-extrabold ${ok ? 'text-emerald-300' : 'text-rose-300'} mb-1">${ok ? `✓ Oikein! +${ROUND_CONFIG[3].fuelBonus} kg lisäpolttoainetta!` : '✕ Väärin — ei lisäpolttoainetta tällä kertaa.'}</div><div>${explanation}</div>`;
+            feedback.classList.remove('hidden');
+            btnCont.classList.remove('hidden');
+          });
+          optContainer.appendChild(btn);
+        });
+
+        ui.modalQuiz.classList.remove('hidden');
+      }
+
+      function openResultModal(success, title, summary, offset, speed, points = 0, saved = false) {
+        pauseForModal('result', true);
+        state.resultSuccess = success;
+
+        $('result-title').textContent = title;
+        $('result-summary').textContent = summary;
+        $('res-offset').textContent = `${fmt(offset)} m`;
+        $('res-speed').textContent = `${fmt(speed)} m/s`;
+        $('res-points').textContent = success ? `${points}` : '0';
+
+        const badge = $('result-badge-icon');
+        badge.textContent = success ? '🏆' : '💥';
+        badge.className = `w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border ${success ? 'bg-emerald-500/20 border-emerald-400/50' : 'bg-rose-500/20 border-rose-400/50'}`;
+
+        const kicker = $('result-kicker');
+        kicker.textContent = success ? (saved ? 'Onnistunut laskeutuminen · Tallennettu' : 'Onnistunut laskeutuminen') : 'Tehtävä epäonnistui';
+        kicker.className = `text-xs font-bold uppercase tracking-wider ${success ? 'text-emerald-400' : 'text-rose-400'}`;
+
+        $('btn-result-retry').classList.toggle('hidden', success);
+        const btnNext = $('btn-result-next');
+        btnNext.classList.toggle('hidden', !success);
+        if (success) {
+          btnNext.textContent = state.completedInRound.size >= PLANETS.length
+            ? 'Jatka palkintoruutuun →'
+            : 'Seuraava kenttä →';
+        }
+        ui.modalResult.classList.remove('hidden');
+      }
+
+      function openCelebrationModal(completedRound) {
+        pauseForModal('celebration', true);
+        audio.playFanfare();
+        launchConfetti(completedRound === 3 ? 160 : 80);
+
+        const btnPrimary = $('btn-celeb-primary');
+
+        if (completedRound === 1) {
+          $('celeb-visual').innerHTML = '<span class="trophy-glow">🏆</span>';
+          $('celeb-kicker').textContent = 'Kierros 1/3 suoritettu!';
+          $('celeb-title').textContent = 'Hienoa työtä, lentäjä!';
+          $('celeb-body').textContent = 'Olet suorittanut kaikki viisi taivaankappaletta ja kerännyt fysiikkafaktoja tähdistä. Nyt haaste kasvaa!';
+          $('celeb-highlights').innerHTML = `
+            <div class="font-extrabold text-amber-300 text-sm">Seuraava kierros (Kierros 2) on haastavampi:</div>
+            <div>★ Jokaisessa kentässä on poimittava <strong>kolme tähteä</strong> (3 ★).</div>
+            <div>⛽ Polttoainetta on <strong>vähemmän</strong> kuin ensimmäisellä kierroksella (${ROUND_CONFIG[2].startFuel} kg).</div>`;
+          btnPrimary.textContent = 'Aloita Kierros 2 (Maa) →';
+          state.celebPrimaryAction = () => startRound(2);
+        } else if (completedRound === 2) {
+          $('celeb-visual').innerHTML = '<span class="trophy-glow">🚀</span>';
+          $('celeb-kicker').textContent = 'Kierros 2/3 suoritettu!';
+          $('celeb-title').textContent = 'Valmiina finaalikierrokseen!';
+          $('celeb-body').textContent = 'Hallitset jo raketin ohjaamisen ja mekaniikan ilmiöt eri planeetoilla. Kolmannella kierroksella tietosi testataan!';
+          $('celeb-highlights').innerHTML = `
+            <div class="font-extrabold text-amber-300 text-sm">Kierros 3 — Fysiikkahaaste:</div>
+            <div>★ Jokaisessa kentässä on <strong>4 tähteä</strong>, joista jokainen avaa fysiikan monivalintakysymyksen.</div>
+            <div>⛽ Lähtöpolttoaine on niukka (${ROUND_CONFIG[3].startFuel} kg) ja vakautus kuluttaa 0,7 kg/s — <strong>oikea vastaus antaa +${ROUND_CONFIG[3].fuelBonus} kg lisäpolttoainetta!</strong></div>`;
+          btnPrimary.textContent = 'Aloita Kierros 3 (Maa) →';
+          state.celebPrimaryAction = () => startRound(3);
+        } else {
+          $('celeb-visual').innerHTML = '<span class="clap-anim">👏</span><span class="trophy-glow">🏆</span><span class="clap-anim">👏</span>';
+          $('celeb-kicker').textContent = 'Kaikki 3 kierrosta läpäisty!';
+          $('celeb-title').textContent = 'Mekaniikan mestari!';
+          $('celeb-body').textContent = 'Onneksi olkoon! Suoritit kaikki kolme kierrosta Maasta syvän avaruuden tyhjiöön asti ja hallitset Newtonin lait, ilmanvastuksen ja nosteen!';
+          $('celeb-highlights').innerHTML = `
+            <div class="font-extrabold text-emerald-300 text-sm">Huippusuoritus:</div>
+            <div>★ Läpäisit kaikki viisi taivaankappaletta kaikilla kolmella kierroksella.</div>
+            <div>🚀 Hallitset nyt painovoiman, ilmanvastuksen, nosteen ja Newtonin lait!</div>`;
+          btnPrimary.textContent = 'Aloita uusi peli (Kierros 1)';
+          state.celebPrimaryAction = () => startRound(1);
+        }
+
+        ui.modalCeleb.classList.remove('hidden');
+      }
+
+      function updateFactsButtonVisibility() {
+        const hasAny = PLANETS.some((p) => state.discoveredFacts[p.id].size > 0);
+        ui.btnFacts.classList.toggle('hidden', !(state.round <= 2 && hasAny));
+      }
+
+      function openFactsLibrary(planetIdx = state.planetIndex) {
+        if (state.phase !== 'facts') state.previousPhase = state.phase;
+        pauseForModal('facts');
+        renderFactsLibrary(planetIdx);
+        ui.modalFacts.classList.remove('hidden');
+      }
+
+      function renderFactsLibrary(planetIdx) {
+        const p = PLANETS[planetIdx];
+        $('facts-modal-title').textContent = `${p.icon} ${p.name} — Fysiikkafaktat`;
+        const tabs = $('facts-tabs');
+        tabs.innerHTML = '';
+        PLANETS.forEach((pl, i) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold border transition shrink-0 ${i === planetIdx ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-700'}`;
+          btn.textContent = `${pl.icon} ${pl.name}`;
+          btn.addEventListener('click', () => renderFactsLibrary(i));
+          tabs.appendChild(btn);
+        });
+
+        const list = $('facts-list');
+        list.innerHTML = '';
+        const discovered = state.discoveredFacts[p.id];
+        p.facts.forEach((fact, idx) => {
+          const unlocked = discovered.has(idx);
+          const item = document.createElement('div');
+          item.className = unlocked
+            ? 'bg-slate-900/80 border border-slate-700/70 rounded-2xl p-3.5 text-xs sm:text-sm text-slate-200 leading-relaxed flex gap-2.5'
+            : 'bg-slate-900/45 border border-slate-800/70 rounded-2xl p-3.5 text-xs sm:text-sm text-slate-500 italic flex gap-2.5';
+          item.innerHTML = `<span class="text-amber-400 font-extrabold shrink-0">${idx + 1}.</span><span>${unlocked ? fact : 'Kerää tähtiä tässä kentässä avataksesi tämän fysiikkafaktan.'}</span>`;
+          list.appendChild(item);
+        });
+      }
+
+      // =========================================================================
+      // 9. KENTÄN JA KIERROKSEN ALUSTUS & HUD
+      // =========================================================================
+      function loadLevel(planetIdx, showIntro = true) {
+        state.planetIndex = planetIdx;
+        const p = getPlanet();
+        const cfg = getRoundCfg();
+
+        releaseAllInputs();
+        audio.updateThruster(0);
+        hideAllModals();
+
+        const maxFuel = state.round === 3 ? cfg.startFuel + cfg.fuelBonus * cfg.starsCount : cfg.startFuel;
+        const startG = (DRY_MASS + cfg.startFuel) * p.g;
+        const startBuoy = computeAirDensity(p, p.padY + ROCKET_HALF_H) * ROCKET_VOLUME * p.g;
+        Object.assign(state.rocket, {
+          x: 0, y: p.padY + ROCKET_HALF_H, vx: 0, vy: 0,
+          fuel: cfg.startFuel, maxFuel, fuelUsed: 0, fuelRate: 0,
+          gearExtension: 1, onPad: true, alive: true,
+          forces: { G: startG, drag: 0, thrust: 0, buoy: startBuoy, normal: Math.max(0, startG - startBuoy), net: 0, ax: 0, ay: 0 }
+        });
+        state.particles.length = 0;
+        state.starBursts.length = 0;
+        state.outOfFuelTimer = 0;
+        state.camera.initialized = false;
+
+        const coords = p.stars[state.round] || p.stars[1];
+        state.stars = coords.map(([sx, sy], i) => ({ x: sx, y: sy, collected: false, phase: i * 1.4 }));
+
+        ui.roundBadge.textContent = `Kierros ${state.round}/3 · ${cfg.starsCount} tähteä`;
+        ui.auxNote.classList.toggle('hidden', cfg.auxBurn <= 0);
+        ui.rowBuoy.classList.toggle('hidden', p.rho0 < 5);
+
+        updateFactsButtonVisibility();
+        renderPlanetNav();
+        renderStarsHud();
+        updateCamera(0, true);
+        updateStatusBar();
+        updateHud();
+
+        if (showIntro) openIntroModal();
+        else resumeFlying();
+      }
+
+      function startRound(roundNum) {
+        state.round = roundNum;
+        state.completedInRound.clear();
+        storage.save();
+        loadLevel(0, true);
+      }
+
+      function renderPlanetNav() {
+        ui.planetNav.innerHTML = '';
+        PLANETS.forEach((p, idx) => {
+          const done = state.completedInRound.has(idx);
+          const unlocked = done || idx === state.planetIndex || idx <= state.completedInRound.size;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = !unlocked;
+          btn.className = `planet-pill px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-bold border ${
+            idx === state.planetIndex ? 'active'
+            : unlocked ? 'bg-slate-800/80 border-slate-600/50 text-slate-200 hover:bg-slate-700'
+            : 'bg-slate-900/60 border-slate-800 text-slate-500 cursor-not-allowed'
+          }`;
+          btn.textContent = `${p.icon} ${p.name}${done ? ' ✓' : ''}`;
+          btn.addEventListener('click', () => { if (unlocked) loadLevel(idx, true); });
+          ui.planetNav.appendChild(btn);
+        });
+      }
+
+      function renderStarsHud() {
+        ui.starsHud.innerHTML = state.stars
+          .map((s) => `<span class="${s.collected ? 'text-amber-300 drop-shadow-[0_0_6px_rgba(251,191,36,0.9)]' : 'text-slate-600'}">★</span>`)
+          .join('');
+      }
+
+      function updateStatusBar() {
+        const left = state.stars.filter((s) => !s.collected).length;
+        ui.statusDot.className = left > 0 ? 'w-2.5 h-2.5 rounded-full bg-amber-400' : 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+        ui.statusText.textContent = left > 0
+          ? `Kerää vielä ${left} ${left === 1 ? 'tähti' : 'tähteä'}!`
+          : 'Kaikki tähdet kerätty! Laskeudu pehmeästi alustalle.';
+      }
+
+      function updateHud() {
+        const r = state.rocket;
+        const f = r.forces;
+        const fuelPct = clamp((r.fuel / Math.max(1, r.maxFuel)) * 100, 0, 100);
+        const pctStr = `${fuelPct.toFixed(1)}%`;
+        const isLow = fuelPct < 20;
+
+        setText('fuel', ui.fuelText, `${fmt(r.fuel)} kg`);
+        if (state.hudCache.fuelPct !== pctStr) { state.hudCache.fuelPct = pctStr; ui.fuelBar.style.width = pctStr; }
+        if (state.hudCache.fuelLow !== isLow) {
+          state.hudCache.fuelLow = isLow;
+          ui.fuelBar.className = isLow
+            ? 'h-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-75'
+            : 'h-full bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400 transition-all duration-75';
+        }
+        setText('used', ui.fuelUsed, `Kulutettu: ${fmt(r.fuelUsed)} kg`);
+        setText('rate', ui.fuelRate, `${fmt(r.fuelRate)} kg/s`);
+        setText('fG', ui.fG, `${fmtInt(f.G)} N`);
+        setText('fDrag', ui.fDrag, `${fmtInt(f.drag)} N`);
+        setText('fThrust', ui.fThrust, `${fmtInt(f.thrust)} N`);
+        if (getPlanet().rho0 >= 5) setText('fBuoy', ui.fBuoy, `${fmtInt(f.buoy)} N`);
+
+        const showNormal = r.onPad && f.normal > 0.5;
+        if (state.hudCache.showNormal !== showNormal) {
+          state.hudCache.showNormal = showNormal;
+          ui.rowNormal.classList.toggle('hidden', !showNormal);
+        }
+        if (showNormal) setText('fNormal', ui.fNormal, `${fmtInt(f.normal)} N`);
+        setText('fNet', ui.fNet, `${fmtInt(f.net)} N`);
+        setText('speed', ui.speed, `${fmt(Math.hypot(r.vx, r.vy))} m/s`);
+        setText('accel', ui.accel, `${fmt(Math.hypot(f.ax, f.ay))} m/s²`);
+      }
+
+      // =========================================================================
+      // 10. PARTIKKELIT JA KONFETIT (O(1) SWAP-AND-POP)
+      // =========================================================================
+      function bounceParticle(pt, impactSpd, dirY, rocketX) {
+        const dx = pt.x - rocketX;
+        const side = Math.abs(pt.vx) > 3.5 ? Math.sign(pt.vx)
+          : (Math.abs(dx) > 0.12 ? Math.sign(dx) : (Math.random() < 0.5 ? -1 : 1));
+        pt.vx = pt.vx * 0.4 + side * (impactSpd * (0.55 + Math.random() * 0.45) + 4);
+        pt.vy = dirY * (0.4 + Math.min(2.6, impactSpd * (0.04 + Math.random() * 0.08)));
+      }
+
+      function deflectParticleOnSurface(pt, prevY, p, r) {
+        const scale = Math.max(state.camera.scale, 4);
+        const margin = Math.min(0.85, (pt.size * 0.8) / scale);
+        const surfaceY = p.padY + margin;
+        const overPad = Math.abs(pt.x) <= PAD_HALF_WIDTH;
+
+        if ((p.hasGround || (overPad && prevY >= p.padY - 0.15)) && pt.y <= surfaceY) {
+          pt.y = surfaceY;
+          if (pt.vy < 0) bounceParticle(pt, -pt.vy, 1, r.x);
+          return;
+        }
+
+        if (!p.hasGround && overPad) {
+          const padBottom = p.padY - Math.max(1.8, 8 / scale) - margin;
+          if (prevY <= padBottom + 0.25 && pt.y >= padBottom && pt.vy > 0) {
+            pt.y = padBottom;
+            bounceParticle(pt, pt.vy, -1, r.x);
+          }
+        }
+      }
+
+      function spawnThrusterParticles(dt, ctrl) {
+        const r = state.rocket;
+        if (!r.alive || r.fuel <= 0 || state.phase !== 'flying' || !ctrl.active) return;
+        const p = getPlanet();
+        const fine = ctrl.fine;
+        const spd = 24 * (fine ? 0.62 : 1.0);
+        const spread = fine ? 5 : 8;
+
+        const jets = [
+          [ctrl.iy, 0, -ROCKET_HALF_H + 0.28, 0, -spd, true],
+          [-ctrl.iy, 0, ROCKET_HALF_H - 0.28, 0, spd, false],
+          [-ctrl.ix, 2.45, 0, spd, 0, false],
+          [ctrl.ix, -2.45, 0, -spd, 0, false]
+        ];
+
+        for (let j = 0; j < jets.length; j++) {
+          const [strength, ox, oy, pvx, pvy, isBottom] = jets[j];
+          if (strength <= FLAME_THRESHOLD) continue;
+          const count = Math.max(1, Math.round(dt * (fine ? 52 : 92) * strength));
+          for (let i = 0; i < count && state.particles.length <= 260; i++) {
+            const rnd = Math.random();
+            const color = fine
+              ? (rnd < 0.38 ? '#f0f9ff' : rnd < 0.75 ? '#7dd3fc' : '#38bdf8')
+              : (rnd < 0.48 ? '#ffffff' : rnd < 0.78 ? '#a5f3fc' : '#22d3ee');
+            const pt = {
+              x: r.x + ox + (Math.random() - 0.5) * 0.8,
+              y: r.y + oy + (Math.random() - 0.5) * 0.4,
+              vx: r.vx * 0.4 + pvx + (Math.random() - 0.5) * spread,
+              vy: r.vy * 0.4 + pvy + (Math.random() - 0.5) * spread,
+              life: 0, maxLife: (fine ? 0.12 : 0.18) + Math.random() * (fine ? 0.14 : 0.22),
+              size: (fine ? 1.8 : 2.5) + Math.random() * (fine ? 2.2 : 3.5), color
+            };
+            if (isBottom && r.y >= p.padY) deflectParticleOnSurface(pt, r.y, p, r);
+            state.particles.push(pt);
+          }
+        }
+
+        if (ctrl.iy > FLAME_THRESHOLD) {
+          const overPad = Math.abs(r.x) <= PAD_HALF_WIDTH;
+          const alt = r.y - p.padY - ROCKET_HALF_H;
+          const maxDustAlt = fine ? 7.5 : 10.5;
+          if ((p.hasGround || overPad) && alt >= -0.5 && alt < maxDustAlt) {
+            const intensity = clamp(1 - alt / maxDustAlt, 0, 1) * ctrl.iy * (fine ? 0.6 : 1.0);
+            const dustCount = Math.max(1, Math.round(dt * 45 * intensity));
+            const dustColor = overPad ? (Math.random() < 0.5 ? '#cbd5e1' : '#94a3b8') : (DUST_COLORS[p.id] || '#a8a29e');
+            for (let i = 0; i < dustCount && state.particles.length <= 320; i++) {
+              const side = Math.random() < 0.5 ? -1 : 1;
+              state.particles.push({
+                x: r.x + side * (0.4 + Math.random() * 1.4), y: p.padY + 0.15 + Math.random() * 0.4,
+                vx: side * (5 + Math.random() * 16 * (0.4 + intensity)), vy: 1.5 + Math.random() * 5 * intensity,
+                life: 0, maxLife: 0.35 + Math.random() * 0.45, size: 3.5 + Math.random() * 5.5, color: dustColor
+              });
+            }
+          }
+        }
+      }
+
+      function spawnBurst(wx, wy, count, minSpd, maxSpd, minLife, maxLife, minSize, maxSize, colors) {
+        for (let i = 0; i < count; i++) {
+          const a = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+          const spd = minSpd + Math.random() * (maxSpd - minSpd);
+          state.particles.push({
+            x: wx, y: wy, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+            life: 0, maxLife: minLife + Math.random() * (maxLife - minLife),
+            size: minSize + Math.random() * (maxSize - minSize), color: colors[i % colors.length]
+          });
+        }
+      }
+
+      function updateParticles(dt) {
+        const ps = state.particles;
+        const p = getPlanet();
+        const r = state.rocket;
+        for (let i = ps.length - 1; i >= 0; i--) {
+          const pt = ps[i];
+          if ((pt.life += dt) >= pt.maxLife) { ps[i] = ps[ps.length - 1]; ps.pop(); continue; }
+          const prevY = pt.y;
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          deflectParticleOnSurface(pt, prevY, p, r);
+        }
+        const bs = state.starBursts;
+        for (let i = bs.length - 1; i >= 0; i--) {
+          if ((bs[i].life += dt) >= bs[i].maxLife) { bs[i] = bs[bs.length - 1]; bs.pop(); }
+        }
+      }
+
+      function launchConfetti(count) {
+        const colors = ['#facc15', '#38bdf8', '#34d399', '#fb7185', '#a78bfa', '#fb923c'];
+        for (let i = 0; i < count; i++) {
+          state.confetti.push({
+            x: Math.random() * viewW, y: -20 - Math.random() * viewH * 0.4,
+            vx: (Math.random() - 0.5) * 140, vy: 90 + Math.random() * 210,
+            rot: Math.random() * Math.PI * 2, vr: (Math.random() - 0.5) * 8,
+            w: 6 + Math.random() * 6, h: 4 + Math.random() * 5,
+            color: colors[i % colors.length], life: 0, maxLife: 3.5 + Math.random() * 2.5
+          });
+        }
+      }
+
+      function updateAndDrawConfetti(dt) {
+        const cs = state.confetti;
+        if (cs.length === 0) return;
+        confettiCtx.clearRect(0, 0, viewW, viewH);
+        for (let i = cs.length - 1; i >= 0; i--) {
+          const c = cs[i];
+          c.life += dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt;
+          if (c.life >= c.maxLife || c.y > viewH + 30) { cs[i] = cs[cs.length - 1]; cs.pop(); continue; }
+          confettiCtx.save();
+          confettiCtx.translate(c.x, c.y);
+          confettiCtx.rotate(c.rot);
+          confettiCtx.globalAlpha = clamp(1 - c.life / c.maxLife, 0, 1);
+          confettiCtx.fillStyle = c.color;
+          confettiCtx.fillRect(-c.w * 0.5, -c.h * 0.5, c.w, c.h);
+          confettiCtx.restore();
+        }
+      }
+
+      // =========================================================================
+      // 11. PIIRTO (TAUSTA, RUUDUKKO, ALUSTA, TÄHDET, KAPSELI, VOIMANUOLI, TUTKA)
+      // =========================================================================
+      function drawScene(nowSec) {
+        const p = getPlanet();
+        const scale = state.camera.scale;
+
+        // 1. Taivasliukuväri
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, viewH);
+        skyGrad.addColorStop(0, p.sky[0]);
+        skyGrad.addColorStop(0.58, p.sky[1]);
+        skyGrad.addColorStop(1, p.sky[2]);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // 2. Staattiset taustatähdet
+        const starAlphaMul = p.id === 'earth' ? 0.35 : p.id === 'venus' ? 0.14 : p.id === 'mars' ? 0.45 : 1.0;
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < state.bgStars.length; i++) {
+          const s = state.bgStars[i];
+          ctx.globalAlpha = s.a * starAlphaMul * (0.65 + 0.35 * Math.sin(nowSec * 2.2 + s.phase));
+          ctx.beginPath();
+          ctx.arc(s.u * viewW, s.v * viewH, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // 2b. Taivaankappaleet taustalla (Kuunsirppi Maassa, Maa Kuussa)
+        drawCelestialBackdrop(p);
+
+        // 3. 50 m mittaruudukko
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.065)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const minVisX = Math.floor((state.camera.x - (viewW * 0.5) / scale) / 50) * 50;
+        const maxVisX = Math.ceil((state.camera.x + (viewW * 0.5) / scale) / 50) * 50;
+        const rawMinY = Math.floor((state.camera.y - (viewH * 0.56) / scale) / 50) * 50;
+        const minVisY = p.hasGround ? Math.max(0, rawMinY) : rawMinY;
+        const maxVisY = Math.ceil((state.camera.y + (viewH * 0.56) / scale) / 50) * 50;
+        for (let gx = minVisX; gx <= maxVisX; gx += 50) { const sx = toScreenX(gx); ctx.moveTo(sx, 0); ctx.lineTo(sx, viewH); }
+        for (let gy = minVisY; gy <= maxVisY; gy += 50) { const sy = toScreenY(gy); ctx.moveTo(0, sy); ctx.lineTo(viewW, sy); }
+        ctx.stroke();
+        ctx.restore();
+
+        // 4. Maanpinta
+        if (p.hasGround) {
+          const groundY = toScreenY(p.padY);
+          if (groundY < viewH) {
+            const gGrad = ctx.createLinearGradient(0, groundY, 0, viewH);
+            gGrad.addColorStop(0, p.ground[0]);
+            gGrad.addColorStop(1, p.ground[1]);
+            ctx.fillStyle = gGrad;
+            ctx.fillRect(0, groundY, viewW, viewH - groundY + 4);
+            ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, groundY);
+            ctx.lineTo(viewW, groundY);
+            ctx.stroke();
+          }
+        }
+
+        // 5–10. Alusta, tähdet, partikkelit, ilmavirta, kapseli, voimanuoli, suuntaopasteet ja tutka
+        const allStars = allStarsCollected();
+        drawLandingPad(p, scale, nowSec, allStars);
+        drawStars(scale, nowSec);
+
+        ctx.save();
+        for (let i = 0; i < state.particles.length; i++) {
+          const pt = state.particles[i];
+          const t = pt.life / pt.maxLife;
+          ctx.globalAlpha = 1 - t;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(toScreenX(pt.x), toScreenY(pt.y), pt.size * (1 - t * 0.5), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        drawAirflowLines(nowSec);
+        if (state.rocket.alive) {
+          drawRocket(scale, nowSec);
+          if (state.showForceArrow) drawNetForceArrow();
+        }
+        drawOffscreenIndicators(allStars);
+        drawRadar(p);
+      }
+
+      function drawCelestialBackdrop(p) {
+        if (p.id !== 'earth' && p.id !== 'moon') return;
+        const small = viewW < 640;
+        const cx = small ? viewW * 0.78 : viewW * 0.72;
+        const cy = small ? Math.max(198, viewH * 0.30) : viewH * 0.25;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        if (p.id === 'earth') {
+          const r = clamp(Math.min(viewW, viewH) * 0.025, 13, 22);
+          ctx.rotate(-0.42);
+
+          const halo = ctx.createRadialGradient(r * 0.25, 0, r * 0.3, 0, 0, r * 2.1);
+          halo.addColorStop(0, 'rgba(224, 242, 254, 0.26)');
+          halo.addColorStop(0.55, 'rgba(186, 230, 253, 0.09)');
+          halo.addColorStop(1, 'rgba(186, 230, 253, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(186, 214, 247, 0.08)';
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, false);
+          ctx.ellipse(0, 0, r * 0.54, r, 0, Math.PI / 2, -Math.PI / 2, true);
+          ctx.closePath();
+
+          const moonGrad = ctx.createLinearGradient(r * 0.35, -r * 0.6, r, r * 0.5);
+          moonGrad.addColorStop(0, '#ffffff');
+          moonGrad.addColorStop(0.55, '#f1f5f9');
+          moonGrad.addColorStop(1, '#cbd5e1');
+          ctx.fillStyle = moonGrad;
+          ctx.fill();
+
+          ctx.save();
+          ctx.clip();
+          const craters = [[0.72, -0.28, 0.22], [0.80, 0.16, 0.16], [0.56, 0.48, 0.13], [0.84, -0.04, 0.09]];
+          ctx.fillStyle = 'rgba(100, 116, 139, 0.22)';
+          for (let i = 0; i < craters.length; i++) {
+            ctx.beginPath();
+            ctx.arc(r * craters[i][0], r * craters[i][1], r * craters[i][2], 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        } else {
+          const r = clamp(Math.min(viewW, viewH) * 0.042, 22, 38);
+
+          const atmo = ctx.createRadialGradient(r * 0.18, -r * 0.12, r * 0.85, 0, 0, r * 1.48);
+          atmo.addColorStop(0, 'rgba(56, 189, 248, 0.34)');
+          atmo.addColorStop(0.55, 'rgba(56, 189, 248, 0.12)');
+          atmo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = atmo;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.48, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#030712';
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.clip();
+
+          const oceanGrad = ctx.createRadialGradient(r * 0.32, -r * 0.30, r * 0.12, 0, 0, r * 1.12);
+          oceanGrad.addColorStop(0, '#38bdf8');
+          oceanGrad.addColorStop(0.45, '#1d4ed8');
+          oceanGrad.addColorStop(0.85, '#1e3a8a');
+          oceanGrad.addColorStop(1, '#0f172a');
+          ctx.fillStyle = oceanGrad;
+          ctx.fillRect(-r, -r, r * 2, r * 2);
+
+          const drawEllipses = (color, list) => {
+            ctx.fillStyle = color;
+            for (let i = 0; i < list.length; i++) {
+              const [ex, ey, rx, ry, rot] = list[i];
+              ctx.beginPath();
+              ctx.ellipse(r * ex, r * ey, r * rx, r * ry, rot, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          };
+
+          drawEllipses('#22c55e', [
+            [0.18, -0.34, 0.36, 0.20, -0.25],
+            [0.56, -0.22, 0.32, 0.24, 0.20],
+            [0.16, 0.14, 0.24, 0.34, 0.18],
+            [-0.44, -0.10, 0.22, 0.30, -0.35]
+          ]);
+          drawEllipses('rgba(217, 179, 86, 0.62)', [
+            [0.19, -0.04, 0.21, 0.11, 0.10],
+            [0.48, -0.12, 0.15, 0.09, -0.15]
+          ]);
+          drawEllipses('rgba(241, 245, 249, 0.72)', [[0.08, -0.90, 0.46, 0.16, -0.10]]);
+          drawEllipses('rgba(255, 255, 255, 0.58)', [
+            [0.36, -0.46, 0.34, 0.08, -0.22],
+            [-0.12, -0.14, 0.42, 0.09, 0.18],
+            [0.40, 0.24, 0.36, 0.08, -0.14],
+            [-0.06, 0.52, 0.44, 0.09, 0.12]
+          ]);
+
+          const shadowGrad = ctx.createRadialGradient(r * 0.42, -r * 0.34, r * 0.42, r * 0.15, -r * 0.12, r * 1.18);
+          shadowGrad.addColorStop(0, 'rgba(2, 6, 23, 0)');
+          shadowGrad.addColorStop(0.56, 'rgba(2, 6, 23, 0.10)');
+          shadowGrad.addColorStop(0.80, 'rgba(2, 6, 23, 0.72)');
+          shadowGrad.addColorStop(1, 'rgba(2, 6, 23, 0.96)');
+          ctx.fillStyle = shadowGrad;
+          ctx.fillRect(-r, -r, r * 2, r * 2);
+
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+          ctx.lineWidth = Math.max(1.5, r * 0.045);
+          ctx.beginPath();
+          ctx.arc(0, 0, r - 0.8, -Math.PI * 0.62, Math.PI * 0.24);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function drawLandingPad(p, scale, nowSec, allStars) {
+        const xLeft = toScreenX(-PAD_HALF_WIDTH);
+        const xRight = toScreenX(PAD_HALF_WIDTH);
+        const yTop = toScreenY(p.padY);
+        const padW = xRight - xLeft;
+        const padH = Math.max(8, 1.8 * scale);
+
+        ctx.save();
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(xLeft, yTop, padW, padH, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = allStars ? `rgba(16, 185, 129, ${0.7 + 0.3 * Math.sin(nowSec * 5)})` : '#38bdf8';
+        ctx.fillRect(xLeft + 4, yTop + 1, padW - 8, Math.max(3, padH * 0.35));
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(toScreenX(0) - 2, yTop - 2, 4, padH + 2);
+
+        ctx.fillStyle = allStars ? '#34d399' : '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(xLeft + 5, yTop - 3, 3.5, 0, Math.PI * 2);
+        ctx.arc(xRight - 5, yTop - 3, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (!p.hasGround) {
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(xLeft + padW * 0.2, yTop + padH);
+          ctx.lineTo(xLeft + padW * 0.35, yTop + padH + 16);
+          ctx.lineTo(xRight - padW * 0.35, yTop + padH + 16);
+          ctx.lineTo(xRight - padW * 0.2, yTop + padH);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawStars(scale, nowSec) {
+        const r = clamp(scale * 2.1, 13, 22);
+        for (let i = 0; i < state.stars.length; i++) {
+          const s = state.stars[i];
+          if (s.collected) continue;
+          const sx = toScreenX(s.x);
+          const sy = toScreenY(s.y) + Math.sin(nowSec * 3.2 + s.phase) * 4;
+
+          ctx.save();
+          const glow = ctx.createRadialGradient(sx, sy, 2, sx, sy, r * 2.1);
+          glow.addColorStop(0, 'rgba(250, 204, 21, 0.55)');
+          glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.translate(sx, sy);
+          ctx.rotate(Math.sin(nowSec * 1.6 + s.phase) * 0.18);
+          ctx.beginPath();
+          for (let k = 0; k < 10; k++) {
+            const ang = -Math.PI / 2 + (k * Math.PI) / 5;
+            const rad = k % 2 === 0 ? r : r * 0.48;
+            ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+          }
+          ctx.closePath();
+          ctx.fillStyle = '#fde047';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#f59e0b';
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let i = 0; i < state.starBursts.length; i++) {
+          const b = state.starBursts[i];
+          const t = b.life / b.maxLife;
+          ctx.save();
+          ctx.globalAlpha = 1 - t;
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 4 * (1 - t);
+          ctx.beginPath();
+          ctx.arc(toScreenX(b.x), toScreenY(b.y), 12 + t * 95, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawAirflowLines(nowSec) {
+        const r = state.rocket;
+        if (!r.alive || r.forces.drag < 250) return;
+        const speed = Math.hypot(r.vx, r.vy);
+        if (speed < 2) return;
+
+        const ux = -r.vx / speed;
+        const uy = r.vy / speed;
+        const intensity = clamp((r.forces.drag - 250) / 8000, 0.16, 0.85);
+        const rx = toScreenX(r.x);
+        const ry = toScreenY(r.y);
+        const radius = ROCKET_HALF_H * 2 * state.camera.scale * 0.4;
+        const baseColor = getPlanet().id === 'venus' ? '255, 245, 230' : '224, 242, 254';
+        const ribbonPairs = intensity > 0.5 ? 2 : 1;
+        const trailLen = radius * (2.6 + intensity * 2.4);
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        for (let pair = 0; pair < ribbonPairs; pair++) {
+          for (const side of [-1, 1]) {
+            const phase = (nowSec * 2.2 + pair * 0.5 + (side === 1 ? 0.15 : 0)) % 1;
+            const startLat = radius * (0.98 + pair * 0.32) * side;
+            ctx.strokeStyle = `rgba(${baseColor}, ${(intensity * (1 - phase * 0.85) * 0.52).toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.0, 1.8 - pair * 0.45);
+
+            ctx.beginPath();
+            for (let s = 0; s <= 22; s++) {
+              const t = s / 22;
+              let back = -radius * 0.15 + t * trailLen + phase * radius * 1.1;
+              let lat = startLat * (1 + t * 0.35);
+              if (t > 0.58) {
+                const curlT = (t - 0.58) / 0.42;
+                const curlAng = curlT * Math.PI * 1.85 * side;
+                const curlR = radius * (0.18 + curlT * 0.24);
+                back -= Math.sin(curlAng) * curlR;
+                lat += (1 - Math.cos(curlAng)) * curlR * side;
+              } else {
+                lat += Math.sin(t * Math.PI * 2 + nowSec * 4) * radius * 0.05;
+              }
+              const px = rx + ux * back - uy * lat;
+              const py = ry + uy * back + ux * lat;
+              if (s === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawRocket(scale, nowSec) {
+        const r = state.rocket;
+        const p = getPlanet();
+        const ctrl = state.ctrl;
+        const rx = toScreenX(r.x);
+        const ry = toScreenY(r.y);
+        const h = ROCKET_HALF_H * 2 * scale;
+        const radius = h * 0.4;
+        const gear = r.gearExtension;
+
+        ctx.save();
+        ctx.translate(rx, ry);
+
+        // Metaanimoottorin suutinliekit ja shokkitimantit
+        if (r.fuel > 0 && state.phase === 'flying' && ctrl.active) {
+          const fine = ctrl.fine;
+          const flicker = 0.88 + Math.sin(nowSec * 68) * 0.12 + Math.cos(nowSec * 113) * 0.05;
+          const baseLen = (fine ? h * 0.28 : h * 0.72) * flicker;
+          const baseWid = fine ? radius * 0.21 : radius * 0.37;
+          const nozzleOffset = radius * 1.12;
+
+          const drawFlame = (x, y, ang, len, wid) => {
+            if (len <= 1) return;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(ang);
+
+            const outerGrad = ctx.createLinearGradient(0, 0, 0, len);
+            outerGrad.addColorStop(0, fine ? 'rgba(125, 211, 252, 0.78)' : 'rgba(165, 243, 252, 0.92)');
+            outerGrad.addColorStop(0.52, fine ? 'rgba(56, 189, 248, 0.46)' : 'rgba(34, 211, 238, 0.64)');
+            outerGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+            ctx.fillStyle = outerGrad;
+            ctx.beginPath();
+            ctx.moveTo(-wid, 0);
+            ctx.quadraticCurveTo(-wid * 0.74, len * 0.55, 0, len);
+            ctx.quadraticCurveTo(wid * 0.74, len * 0.55, wid, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            const coreLen = len * (fine ? 0.58 : 0.76);
+            const coreWid = wid * (fine ? 0.48 : 0.58);
+            const coreGrad = ctx.createLinearGradient(0, 0, 0, coreLen);
+            coreGrad.addColorStop(0, '#ffffff');
+            coreGrad.addColorStop(0.65, fine ? 'rgba(240, 249, 255, 0.92)' : 'rgba(240, 253, 255, 0.98)');
+            coreGrad.addColorStop(1, 'rgba(165, 243, 252, 0)');
+            ctx.fillStyle = coreGrad;
+            ctx.beginPath();
+            ctx.moveTo(-coreWid, 0);
+            ctx.quadraticCurveTo(-coreWid * 0.56, coreLen * 0.55, 0, coreLen);
+            ctx.quadraticCurveTo(coreWid * 0.56, coreLen * 0.55, coreWid, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            if (!fine && len > wid * 1.9) {
+              const step = len * 0.23;
+              for (let d = 1; d <= 3; d++) {
+                const dy = step * d;
+                if (dy + step * 0.35 > len) break;
+                const dScale = 1 - (d - 1) * 0.22;
+                const dw = wid * 0.36 * dScale;
+                const dh = step * 0.38 * dScale;
+                ctx.fillStyle = `rgba(103, 232, 249, ${(0.88 - d * 0.16).toFixed(2)})`;
+                ctx.beginPath();
+                ctx.moveTo(0, dy - dh); ctx.lineTo(dw, dy); ctx.lineTo(0, dy + dh); ctx.lineTo(-dw, dy);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = `rgba(240, 253, 255, ${(0.92 - d * 0.18).toFixed(2)})`;
+                ctx.beginPath();
+                ctx.moveTo(0, dy - dh * 0.52); ctx.lineTo(dw * 0.52, dy); ctx.lineTo(0, dy + dh * 0.52); ctx.lineTo(-dw * 0.52, dy);
+                ctx.closePath();
+                ctx.fill();
+              }
+            }
+            ctx.restore();
+          };
+
+          if (ctrl.iy > FLAME_THRESHOLD) {
+            let len = baseLen * (0.45 + 0.55 * ctrl.iy);
+            if (r.y >= p.padY && (p.hasGround || Math.abs(r.x) <= PAD_HALF_WIDTH)) {
+              len = Math.min(len, Math.max(0, toScreenY(p.padY) - (ry + nozzleOffset)));
+            }
+            drawFlame(0, nozzleOffset, 0, len, baseWid);
+          }
+          if (ctrl.iy < -FLAME_THRESHOLD) {
+            let len = baseLen * 0.85 * (0.45 + 0.55 * -ctrl.iy);
+            if (!p.hasGround && r.y < p.padY && Math.abs(r.x) <= PAD_HALF_WIDTH) {
+              const padBottomScreen = toScreenY(p.padY) + Math.max(8, 1.8 * scale);
+              len = Math.min(len, Math.max(0, (ry - nozzleOffset) - padBottomScreen));
+            }
+            drawFlame(0, -nozzleOffset, Math.PI, len, baseWid * 0.84);
+          }
+          if (ctrl.ix < -FLAME_THRESHOLD) drawFlame(nozzleOffset, 0, -Math.PI / 2, baseLen * 0.85 * (0.45 + 0.55 * -ctrl.ix), baseWid * 0.84);
+          if (ctrl.ix > FLAME_THRESHOLD) drawFlame(-nozzleOffset, 0, Math.PI / 2, baseLen * 0.85 * (0.45 + 0.55 * ctrl.ix), baseWid * 0.84);
+        }
+
+        // Animoidut laskeutumisjalat ja tassut
+        if (gear > 0.02) {
+          const footY = radius * 0.58 + (h * 0.49 - radius * 0.58) * gear;
+          const footX = radius * 0.45 + (radius * 1.05 - radius * 0.45) * gear;
+          const padOffset = radius * 0.19 * gear;
+          const footH = Math.max(3, scale * 0.28);
+
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = Math.max(2, scale * 0.26);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-radius * 0.48, radius * 0.52); ctx.lineTo(-footX, footY);
+          ctx.moveTo(radius * 0.48, radius * 0.52); ctx.lineTo(footX, footY);
+          ctx.stroke();
+
+          ctx.fillStyle = '#475569';
+          ctx.beginPath();
+          ctx.roundRect(-footX - padOffset, footY - h * 0.04, padOffset * 2, footH, 2);
+          ctx.roundRect(footX - padOffset, footY - h * 0.04, padOffset * 2, footH, 2);
+          ctx.fill();
+        }
+
+        // Neljä symmetristä RCS-suutinta
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < NOZZLES.length; i++) {
+          const [nx, ny, ang] = NOZZLES[i];
+          ctx.save();
+          ctx.translate(nx * radius, ny * radius);
+          ctx.rotate(ang);
+          ctx.beginPath();
+          ctx.moveTo(-radius * 0.22, -radius * 0.12); ctx.lineTo(radius * 0.22, -radius * 0.12);
+          ctx.lineTo(radius * 0.3, radius * 0.22); ctx.lineTo(-radius * 0.3, radius * 0.22);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+
+        // Pallomaisen kapselin runko, raita ja panoraamaikkuna
+        const hullGrad = ctx.createRadialGradient(-radius * 0.3, -radius * 0.32, radius * 0.15, 0, 0, radius);
+        hullGrad.addColorStop(0, '#f8fafc'); hullGrad.addColorStop(0.55, '#cbd5e1'); hullGrad.addColorStop(1, '#475569');
+        ctx.fillStyle = hullGrad;
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = Math.max(2, radius * 0.14);
+        ctx.beginPath(); ctx.arc(0, 0, radius * 0.86, 0.22, Math.PI - 0.22); ctx.stroke();
+
+        const winR = radius * 0.52;
+        const winGrad = ctx.createRadialGradient(-winR * 0.3, -winR * 0.3, winR * 0.1, 0, 0, winR);
+        winGrad.addColorStop(0, '#e0f2fe'); winGrad.addColorStop(0.45, '#38bdf8'); winGrad.addColorStop(1, '#0c4a6e');
+        ctx.fillStyle = winGrad;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = Math.max(2, radius * 0.1);
+        ctx.beginPath(); ctx.arc(0, -radius * 0.04, winR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(-winR * 0.32, -radius * 0.04 - winR * 0.3, winR * 0.26, winR * 0.14, -Math.PI / 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawNetForceArrow() {
+        const r = state.rocket;
+        const f = r.forces;
+        if (f.net < 50 || Math.hypot(f.ax, f.ay) < 1e-4) return;
+
+        const rx = toScreenX(r.x);
+        const ry = toScreenY(r.y);
+        const ang = Math.atan2(-f.ay, f.ax);
+        const z = state.camera.scale / 9;
+        const len = clamp(24 + (f.net / FULL_THRUST) * 96, 24, 150) * z;
+        const headLen = 12 * z;
+        const headHalfW = 7 * z;
+        const shaftEnd = Math.max(0, len - headLen + 2 * z);
+
+        ctx.save();
+        ctx.translate(rx, ry);
+        ctx.rotate(ang);
+        ctx.lineCap = 'round';
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(shaftEnd, 0);
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
+        ctx.lineWidth = Math.max(2.5, 6.5 * z);
+        ctx.stroke();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = Math.max(1.5, 3.5 * z);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.lineWidth = Math.max(1, 1.6 * z);
+        ctx.beginPath();
+        ctx.moveTo(len, 0);
+        ctx.lineTo(len - headLen, -headHalfW);
+        ctx.lineTo(len - headLen, headHalfW);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(1.8, 3.2 * z), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        const fontSize = Math.round(clamp(11 * z, 8, 13));
+        const lx = rx + Math.cos(ang) * (len + 14 * z);
+        const ly = ry + Math.sin(ang) * (len + 14 * z);
+        ctx.save();
+        ctx.font = `800 ${fontSize}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = Math.max(2, 3 * z);
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.strokeText('Fkok', lx, ly);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('Fkok', lx, ly);
+        ctx.restore();
+      }
+
+      function drawOffscreenIndicators(allStars) {
+        const drawTarget = (tx, ty, color) => {
+          const sx = toScreenX(tx);
+          const sy = toScreenY(ty);
+          if (sx >= 24 && sx <= viewW - 24 && sy >= 64 && sy <= viewH - 64) return;
+          const ang = Math.atan2(sy - viewH * 0.5, sx - viewW * 0.5);
+          const distM = Math.round(Math.hypot(tx - state.rocket.x, ty - state.rocket.y));
+
+          ctx.save();
+          ctx.translate(clamp(sx, 36, viewW - 36), clamp(sy, 86, viewH - 104));
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+          ctx.save();
+          ctx.rotate(ang);
+          ctx.fillStyle = color;
+          ctx.beginPath(); ctx.moveTo(23, 0); ctx.lineTo(15, -5); ctx.lineTo(15, 5); ctx.closePath(); ctx.fill();
+          ctx.restore();
+
+          ctx.fillStyle = color;
+          ctx.font = '800 10px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${distM}m`, 0, 1);
+          ctx.restore();
+        };
+
+        for (let i = 0; i < state.stars.length; i++) {
+          const s = state.stars[i];
+          if (!s.collected) drawTarget(s.x, s.y, '#fde047');
+        }
+        if (allStars) drawTarget(0, getPlanet().padY + 2, '#34d399');
+      }
+
+      function drawRadar(p) {
+        const small = viewW < 640;
+        const w = small ? 116 : 154;
+        const h = small ? 74 : 96;
+        const x0 = viewW - w - (small ? 10 : 18);
+        const y0 = small ? 72 : 76;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(10, 16, 30, 0.78)';
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(x0, y0, w, h, 12); ctx.fill(); ctx.stroke();
+
+        const mapX = (wx) => x0 + 8 + ((wx + ARENA_HALF_W) / (ARENA_HALF_W * 2)) * (w - 16);
+        const mapY = (wy) => y0 + h - 8 - (clamp(wy, 0, ARENA_MAX_Y) / ARENA_MAX_Y) * (h - 20);
+
+        ctx.fillStyle = '#34d399';
+        ctx.fillRect(mapX(-PAD_HALF_WIDTH), mapY(p.padY) - 2, Math.max(8, (PAD_HALF_WIDTH / ARENA_HALF_W) * (w - 16)), 3);
+
+        ctx.fillStyle = '#fde047';
+        for (let i = 0; i < state.stars.length; i++) {
+          const s = state.stars[i];
+          if (s.collected) continue;
+          ctx.beginPath(); ctx.arc(mapX(s.x), mapY(s.y), 3, 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(mapX(clamp(state.rocket.x, -ARENA_HALF_W, ARENA_HALF_W)), mapY(clamp(state.rocket.y, 0, ARENA_MAX_Y)), 3.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 10px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        const relAlt = state.rocket.y - p.padY - ROCKET_HALF_H;
+        ctx.fillText(`h: ${fmt(p.hasGround ? Math.max(0, relAlt) : relAlt, 0)} m`, x0 + 8, y0 + 5);
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 12. SYÖTTEET JA TAPAHTUMAKUUNTELIJAT
+      // =========================================================================
+      const KEY_MAP = {
+        ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+        ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right'
+      };
+
+      function closeIntroModal() {
+        audio.init();
+        closeOverlayModal(ui.modalIntro, state.introReturnPhase);
+      }
+
+      function closeFactsModal() {
+        closeOverlayModal(ui.modalFacts, state.previousPhase);
+      }
+
+      function openControlsModal() {
+        if (state.phase === 'controls') return;
+        state.controlsReturnPhase = state.phase;
+        pauseForModal('controls');
+        ui.modalControls.classList.remove('hidden');
+      }
+
+      function closeControlsModal() {
+        closeOverlayModal(ui.modalControls, state.controlsReturnPhase);
+      }
+
+      function continueFromQuiz() {
+        if (!state.quizAnswered) return;
+        ui.modalQuiz.classList.add('hidden');
+        resumeFlying();
+      }
+
+      function retryLevel() {
+        loadLevel(state.planetIndex, false);
+      }
+
+      function proceedFromResult() {
+        if (state.completedInRound.size >= PLANETS.length) {
+          openCelebrationModal(state.round);
+          return;
+        }
+        loadLevel(findNextUncompletedPlanet(state.planetIndex), true);
+      }
+
+      function runCelebPrimary() {
+        if (typeof state.celebPrimaryAction === 'function') state.celebPrimaryAction();
+      }
+
+      const SPACE_ACTIONS = {
+        'star-fact': closeStarFactToResume,
+        'resume-wait': resumeFlightFromStarFact,
+        intro: closeIntroModal,
+        quiz: continueFromQuiz,
+        result: () => (state.resultSuccess ? proceedFromResult : retryLevel)(),
+        celebration: runCelebPrimary,
+        facts: closeFactsModal,
+        controls: closeControlsModal
+      };
+
+      function releaseAllInputs() {
+        state.shiftHeld = false;
+        state.keys.up = state.keys.down = state.keys.left = state.keys.right = false;
+        resetStick();
+        state.nozzles.up = state.nozzles.down = state.nozzles.left = state.nozzles.right = 0;
+        syncControlIndicators(computeControlVector());
+      }
+
+      function handleSpaceDismiss() {
+        if (performance.now() - state.modalOpenedAt >= 180 && SPACE_ACTIONS[state.phase]) {
+          SPACE_ACTIONS[state.phase]();
+        }
+      }
+
+      // Analogiatatti (kosketus ja hiiri)
+      ui.joyZone.addEventListener('pointerdown', (e) => {
+        if (state.phase !== 'flying') return;
+        e.preventDefault();
+        audio.init();
+        state.shiftHeld = e.shiftKey;
+        try { ui.joyZone.setPointerCapture(e.pointerId); } catch (_) {}
+        state.stick.active = true;
+        state.stick.pointerId = e.pointerId;
+        updateStickFromClient(e.clientX, e.clientY);
+      });
+
+      ui.joyZone.addEventListener('pointermove', (e) => {
+        if (!state.stick.active || e.pointerId !== state.stick.pointerId) return;
+        if (state.phase !== 'flying') { resetStick(); return; }
+        e.preventDefault();
+        state.shiftHeld = e.shiftKey;
+        updateStickFromClient(e.clientX, e.clientY);
+      });
+
+      const onStickRelease = (e) => {
+        if (state.stick.active && (!e || e.pointerId === state.stick.pointerId)) resetStick();
+      };
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => ui.joyZone.addEventListener(ev, onStickRelease));
+
+      window.addEventListener('keydown', (e) => {
+        state.shiftHeld = e.shiftKey;
+        if ((e.code === 'Escape' || e.key === 'Escape') && !e.repeat) {
+          if (state.phase === 'controls') { e.preventDefault(); closeControlsModal(); return; }
+          if (state.phase === 'facts') { e.preventDefault(); closeFactsModal(); return; }
+          if (state.phase === 'intro') { e.preventDefault(); closeIntroModal(); return; }
+        }
+        if (e.code === 'Space' || e.key === ' ') {
+          e.preventDefault();
+          if (state.phase !== 'flying' && !e.repeat) handleSpaceDismiss();
+          return;
+        }
+        if (e.code === 'KeyR' && !e.repeat && (state.phase === 'flying' || state.phase === 'resume-wait')) {
+          retryLevel();
+          return;
+        }
+        const dir = KEY_MAP[e.code];
+        if (dir) {
+          e.preventDefault();
+          if (state.phase === 'flying') { audio.init(); state.keys[dir] = true; }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        state.shiftHeld = e.shiftKey;
+        const dir = KEY_MAP[e.code];
+        if (dir) { e.preventDefault(); state.keys[dir] = false; }
+      });
+      window.addEventListener('blur', releaseAllInputs);
+
+      // Painikkeet
+      $('btn-start-flight').addEventListener('click', closeIntroModal);
+      ui.btnCloseStarFact.addEventListener('click', closeStarFactToResume);
+      ui.btnResumeFlight.addEventListener('click', resumeFlightFromStarFact);
+      $('btn-quiz-continue').addEventListener('click', continueFromQuiz);
+      $('btn-result-retry').addEventListener('click', retryLevel);
+      $('btn-result-next').addEventListener('click', proceedFromResult);
+      $('btn-celeb-primary').addEventListener('click', runCelebPrimary);
+
+      ui.btnInfo.addEventListener('click', () => openIntroModal(false));
+      ui.btnControls.addEventListener('click', openControlsModal);
+      $('btn-close-controls').addEventListener('click', closeControlsModal);
+      $('btn-close-controls-bottom').addEventListener('click', closeControlsModal);
+      ui.modalControls.addEventListener('click', (e) => { if (e.target === ui.modalControls) closeControlsModal(); });
+      ui.btnFacts.addEventListener('click', () => openFactsLibrary(state.planetIndex));
+      $('btn-close-facts').addEventListener('click', closeFactsModal);
+      ui.btnRestart.addEventListener('click', retryLevel);
+
+      ui.btnSound.addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        syncToggleButtons();
+        if (!state.soundEnabled) audio.updateThruster(0);
+      });
+
+      ui.btnForceArrow.addEventListener('click', () => {
+        state.showForceArrow = !state.showForceArrow;
+        syncToggleButtons();
+      });
+
+      // =========================================================================
+      // 13. PÄÄSILMUKKA JA KÄYNNISTYS
+      // =========================================================================
+      function gameLoop(now) {
+        try {
+          const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+          lastFrameTime = now;
+
+          if (state.toastTimer > 0 && (state.toastTimer -= dt) <= 0) ui.toast.classList.add('hidden');
+
+          const ctrl = computeControlVector(state.phase === 'flying' ? dt : 0);
+          syncControlIndicators(ctrl);
+
+          if (state.phase === 'flying') {
+            animTime += dt;
+            accumulator += dt;
+            for (let steps = 0; accumulator >= FIXED_DT && steps < 16; steps++) {
+              stepPhysics(FIXED_DT, ctrl);
+              accumulator -= FIXED_DT;
+              if (state.phase !== 'flying') { accumulator = 0; break; }
+            }
+
+            const r = state.rocket;
+            audio.updateThruster(
+              state.phase === 'flying' && r.alive && r.fuel > 0 && ctrl.active
+                ? ctrl.thrustMag / FULL_THRUST
+                : 0
+            );
+
+            // Laskeutumisjalkojen animaatio lähellä alustaa
+            const p = getPlanet();
+            const alt = r.y - p.padY - ROCKET_HALF_H;
+            const nearPad = r.onPad || (alt >= -2 && alt < 16 && Math.abs(r.x) < PAD_HALF_WIDTH + 14) || Math.hypot(r.x, alt) < 22;
+            r.gearExtension += ((nearPad ? 1 : 0) - r.gearExtension) * Math.min(1, dt * 6);
+
+            spawnThrusterParticles(dt, ctrl);
+            updateCamera(dt, false);
+            updateParticles(dt);
+            updateHud();
+          } else {
+            accumulator = 0;
+            audio.updateThruster(0);
+          }
+
+          drawScene(animTime);
+          updateAndDrawConfetti(dt);
+        } catch (err) {
+          console.error('Pelisilmukan virhe:', err);
+        }
+        window.requestAnimationFrame(gameLoop);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      window.onload = function () {
+        resizeCanvas();
+        const savedPlanetIdx = storage.load();
+        syncToggleButtons();
+        loadLevel(savedPlanetIdx !== null ? savedPlanetIdx : 0, true);
+        if (savedPlanetIdx !== null) {
+          showToast(`Tallennus ladattu (Kierros ${state.round}/3)`, 2.8);
+        }
+        lastFrameTime = performance.now();
+        window.requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
